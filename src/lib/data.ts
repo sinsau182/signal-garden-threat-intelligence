@@ -55,33 +55,9 @@ export const tactics = [
   { id: "TA0108", name: "ICS Lateral", techs: [["T0866", "Exploit remote services", 6], ["T0886", "Remote services", 3]] },
 ] as const;
 
-export type FeedSource = { name: string; category: string; data: string; access: "Free" | "Free key" | "Paid key" | "Membership"; cadence: string; live?: boolean; url: string };
-
-export const sources: FeedSource[] = [
-  { name: "CISA KEV", category: "Vulnerability", data: "Known exploited CVEs", access: "Free", cadence: "6h", live: true, url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog" },
-  { name: "FIRST EPSS", category: "Vulnerability", data: "Exploit probability", access: "Free", cadence: "24h", live: true, url: "https://www.first.org/epss/" },
-  { name: "NVD API 2.0", category: "Vulnerability", data: "CVE, CVSS, CPE, CWE", access: "Free key", cadence: "2h", live: true, url: "https://nvd.nist.gov/developers" },
-  { name: "OSV.dev", category: "Vulnerability", data: "Open-source package vulns", access: "Free", cadence: "1h", live: true, url: "https://osv.dev" },
-  { name: "GitHub Advisory DB", category: "Vulnerability", data: "GHSA package advisories", access: "Free key", cadence: "1h", url: "https://github.com/advisories" },
-  { name: "MITRE cvelistV5", category: "Vulnerability", data: "Authoritative CVE records", access: "Free", cadence: "1h", url: "https://github.com/CVEProject/cvelistV5" },
-  { name: "Exploit-DB", category: "Vulnerability", data: "Public exploits", access: "Free", cadence: "24h", url: "https://www.exploit-db.com" },
-  { name: "VulnCheck KEV", category: "Vulnerability", data: "Extended KEV", access: "Free key", cadence: "6h", url: "https://vulncheck.com" },
-  { name: "Distro trackers", category: "Vulnerability", data: "Debian/Ubuntu/RHEL/Alpine fix status", access: "Free", cadence: "12h", url: "https://security-tracker.debian.org" },
-  { name: "CISA ICS advisories", category: "Advisories", data: "ICS / OT advisories", access: "Free", cadence: "6h", url: "https://www.cisa.gov/news-events/cybersecurity-advisories" },
-  { name: "ENISA EUVD", category: "Advisories", data: "EU vulnerability database", access: "Free", cadence: "6h", url: "https://euvd.enisa.europa.eu" },
-  { name: "BSI CERT-Bund / CERT/CC", category: "Advisories", data: "National CERT advisories", access: "Free", cadence: "12h", url: "https://wid.cert-bund.de" },
-  { name: "Vendor CSAF feeds", category: "Advisories", data: "Siemens, Bosch, Cisco, Red Hat CSAF 2.0", access: "Free", cadence: "6h", url: "https://csaf.io" },
-  { name: "Auto-ISAC", category: "Advisories", data: "Automotive threat sharing", access: "Membership", cadence: "24h", url: "https://automotiveisac.com" },
-  { name: "MITRE ATT&CK STIX", category: "Actors & TTPs", data: "Actors, techniques, software", access: "Free", cadence: "weekly", url: "https://attack.mitre.org" },
-  { name: "AlienVault OTX", category: "Actors & TTPs", data: "Pulses, IOCs", access: "Free key", cadence: "1h", url: "https://otx.alienvault.com" },
-  { name: "abuse.ch", category: "IOCs", data: "URLhaus, MalwareBazaar, ThreatFox, Feodo", access: "Free", cadence: "15m", url: "https://abuse.ch" },
-  { name: "MISP / CIRCL feeds", category: "IOCs", data: "Shared community IOCs", access: "Free", cadence: "1h", url: "https://www.circl.lu/doc/misp/feed-osint/" },
-  { name: "GreyNoise Community", category: "IOCs", data: "Scanning IPs & CVE exploitation", access: "Free key", cadence: "1h", url: "https://www.greynoise.io" },
-  { name: "Shodan / Censys", category: "Exposure", data: "Internet-exposed devices", access: "Paid key", cadence: "24h", url: "https://www.shodan.io" },
-  { name: "VirusTotal", category: "IOCs", data: "File/URL reputation", access: "Free key", cadence: "on demand", url: "https://www.virustotal.com" },
-  { name: "Security news RSS", category: "Early signals", data: "BleepingComputer, The Record, SecurityWeek", access: "Free", cadence: "15m", url: "https://www.bleepingcomputer.com/feed/" },
-  { name: "GitHub PoC watch", category: "Early signals", data: "New exploit repos per CVE", access: "Free key", cadence: "1h", url: "https://github.com/search" },
-];
+// The feed catalog is configuration, not seed data. It lives in config/threat-feeds.json
+// (the master threat feed registry, where admins switch feeds on/off) and is loaded by
+// src/lib/feed-registry.ts. Import `feeds` / `FeedSource` from there.
 
 export const cases = [
   { id: "PS-7", title: "xz-utils backdoor in EVSE build image", product: "p-evse-310", cve: "CVE-2024-3094", sev: "critical" as Sev, stage: "Investigate", owner: "A. Singh", art14: 14 },

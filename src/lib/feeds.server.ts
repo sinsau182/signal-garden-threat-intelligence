@@ -1,14 +1,27 @@
 // Server-only feed adapters. Each adapter fetches a public source and upserts into `cves`.
+// Which adapters actually run is decided by the master feed registry (config/threat-feeds.json):
+// `runFeeds` skips anything an admin has switched off there or via VSOC_FEEDS_DISABLE.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { feeds, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 
 type Admin = SupabaseClient<Database>;
+
+export type FeedRunResult = {
+  source: string;
+  ok: boolean;
+  itemsIn?: number;
+  itemsNew?: number;
+  error?: string;
+  /** Set when the adapter did not run: the feed is off in the registry, or has no adapter yet. */
+  skipped?: "disabled" | "no-adapter";
+};
 type KevItem = {
   cveID: string; vendorProject: string; product: string; vulnerabilityName: string;
   dateAdded: string; dueDate: string; knownRansomwareCampaignUse: string; shortDescription: string; cwes?: string[];
 };
 
-async function run(admin: Admin, sourceId: string, fn: () => Promise<{ itemsIn: number; itemsNew: number }>) {
+async function run(admin: Admin, sourceId: string, fn: () => Promise<{ itemsIn: number; itemsNew: number }>): Promise<FeedRunResult> {
   const { data: runRow } = await admin.from("feed_runs").insert({ source_id: sourceId }).select("id").single();
   try {
     const r = await fn();
@@ -61,4 +74,40 @@ export async function syncEpss(admin: Admin) {
     }
     return { itemsIn: all.length, itemsNew: updated };
   });
+}
+
+/** Ingestion adapters keyed by registry id. A registry feed without an adapter is catalog-only for now. */
+export const ADAPTERS: Record<string, (admin: Admin) => Promise<FeedRunResult>> = {
+  kev: syncKev,
+  epss: syncEpss,
+};
+
+/** Mirror the registry into `intel_sources` so the DB (and Settings › Feed health) reflects the config file. */
+export async function syncRegistry(admin: Admin, states: readonly FeedState[]) {
+  const rows = states.map((s) => ({ id: s.id, name: s.name, category: s.category, access: s.access, cadence: s.cadence, enabled: s.active }));
+  const { error } = await admin.from("intel_sources").upsert(rows, { onConflict: "id" });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * Run ingestion for feeds that are switched on in the master registry.
+ * `wanted` narrows to specific ids (e.g. from the cron body); by default every enabled feed with an adapter runs.
+ * Disabled feeds are reported as skipped — they are never fetched.
+ */
+export async function runFeeds(admin: Admin, wanted?: readonly string[]): Promise<FeedRunResult[]> {
+  const states = resolveFeedStates(feeds, process.env["VSOC_FEEDS_DISABLE"]);
+  await syncRegistry(admin, states);
+
+  const byId = new Map(states.map((s) => [s.id, s]));
+  const ids = wanted && wanted.length > 0 ? wanted : Object.keys(ADAPTERS);
+  const results: FeedRunResult[] = [];
+  for (const id of ids) {
+    const state = byId.get(id);
+    if (!state) { results.push({ source: id, ok: false, error: "unknown feed id (not in config/threat-feeds.json)" }); continue; }
+    const adapter = ADAPTERS[id];
+    if (!adapter) { results.push({ source: id, ok: false, skipped: "no-adapter", error: "no ingestion adapter yet" }); continue; }
+    if (!state.active) { results.push({ source: id, ok: true, skipped: "disabled", error: `switched off (${state.disabledBy})` }); continue; }
+    results.push(await adapter(admin));
+  }
+  return results;
 }

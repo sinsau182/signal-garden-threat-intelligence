@@ -1,0 +1,48 @@
+# Config
+
+## `threat-feeds.json` — master threat feed registry
+
+The single list of every threat-intel feed the vSOC knows about. It drives:
+
+- **Threat intel › Sources** and **Integrations** (what is listed, and whether it is probed)
+- **Settings › Feed health** (which feeds are on, which have an ingestion adapter)
+- **Ingestion** (`POST /api/public/cron/feeds` and the admin "Run feeds now" button only run feeds that are enabled here)
+- The Rust API (`api/`), which embeds this file at build time
+
+### Turning a feed on or off (admin)
+
+1. Find the feed by `id` and set `"enabled": true` or `"enabled": false`.
+2. Commit and push. Lovable/your deploy picks it up; the Rust API needs a rebuild (`cargo build`) because the file is embedded.
+3. Settings › Feed health shows **off** for the feed, and the next ingestion run writes that state into `intel_sources.enabled`.
+
+A disabled feed is **not** probed, **not** synced, and shows as `disabled` (never `unreachable`). Data it ingested earlier is kept.
+
+### Emergency override (ops)
+
+```
+VSOC_FEEDS_DISABLE=otx,news-rss
+```
+
+Comma-separated ids forced off regardless of the file — for when an upstream feed misbehaves and you can't ship a config change immediately. The file stays the master; the UI shows `off (env)` for these.
+
+### Fields
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Stable kebab-case key. Used in the DB (`intel_sources.id`, `feed_runs.source_id`), the cron body (`{"sources":["kev"]}`) and `VSOC_FEEDS_DISABLE`. Never rename — add a new entry instead. |
+| `name`, `category`, `data`, `cadence`, `url` | yes | Display fields for the catalog. |
+| `access` | yes | `Free` · `Free key` · `Paid key` · `Membership` |
+| `enabled` | yes | **The admin switch.** |
+| `core` | no | Feeds the correlation engine relies on (KEV, EPSS, NVD, OSV). |
+| `authEnv` | no | Name of the environment variable holding this feed's secret. Secrets never go in this file. If the variable is missing, the feed shows `key required`. |
+| `note` | no | Free text for admins. |
+
+### Rules enforced at load (`src/lib/feed-registry.ts`)
+
+- Unknown keys are rejected — a typo like `"enabeld": false` fails the build/test instead of silently leaving a feed on.
+- Duplicate `id`s are rejected.
+- `src/test/feed-registry.test.ts` runs these checks in CI and also asserts every ingestion adapter in `src/lib/feeds.server.ts` has a registry entry.
+
+### Shipped defaults
+
+Free, keyless feeds are on. Feeds that need an API key, a paid plan or a membership ship **off** until the credential exists.

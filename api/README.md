@@ -34,11 +34,21 @@ curl localhost:8787/api/intel/nvd           # set NVD_API_KEY to raise rate limi
 curl localhost:8787/api/intel/feed-status   # live reachability for the feed catalog
 ```
 
+## Feed registry
+
+`/api/intel/feed-status` reads the **master threat feed registry** at
+`../config/threat-feeds.json` — the same file the TypeScript server functions
+load — via `include_str!`, so it is embedded at build time. Admins switch feeds
+on/off there (`"enabled": true|false`); rebuild (`cargo build`) to pick up a
+change. Disabled feeds are reported as `disabled` and are never probed. See
+`config/README.md`.
+
 ## Environment
 
 | Var | Needed by | Notes |
 |-----|-----------|-------|
 | `PORT` | server | default `8787` |
+| `VSOC_FEEDS_DISABLE` | `/api/intel/feed-status` | optional; comma-separated registry ids forced off (emergency override, config file stays master) |
 | `NVD_API_KEY` | `/api/intel/nvd` | optional; sent as `apiKey` header to raise NVD rate limits |
 | `SUPABASE_URL` | auth | base URL; JWKS is fetched from `/auth/v1/.well-known/jwks.json` |
 | `SUPABASE_JWT_SECRET` | auth | only for legacy HS256 tokens |

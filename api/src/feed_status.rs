@@ -1,12 +1,21 @@
 //! Port of `getFeedStatus` from `src/lib/intel.functions.ts`.
 //!
-//! Live: real reachability for the feed catalog. The four keyless, probe-safe
-//! feeds are checked now with a short timeout; keyed/heavy feeds are reported by
-//! access level (`key-required`), and everything else as `planned`. The catalog
-//! itself mirrors `sources` in `src/lib/data.ts`.
+//! Live: real reachability for the master feed registry. The registry is
+//! `config/threat-feeds.json` — the same file the TypeScript side loads — embedded
+//! at build time, so both services agree on which feeds exist and which are on.
+//!
+//! Feeds switched off by an admin (`"enabled": false`, or listed in the
+//! `VSOC_FEEDS_DISABLE` env override) are reported as `disabled` and never probed.
+//! Of the enabled feeds, the four keyless probe-safe ones are checked now with a
+//! short timeout; keyed feeds whose env var is unset report `key-required`, and
+//! everything else `planned`.
+
+use std::collections::HashSet;
+use std::future::Future;
+use std::sync::OnceLock;
 
 use axum::{extract::State, Json};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::AppState;
@@ -14,46 +23,62 @@ use crate::AppState;
 /// Per-probe timeout, matching the 7s `AbortController` in the TS version.
 const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(7);
 
-/// A feed catalog entry (mirrors `FeedSource`). `live` is emitted only when set,
-/// like the optional TS field.
-#[derive(Debug, Clone, Serialize)]
-struct FeedSource {
-    name: &'static str,
-    category: &'static str,
-    data: &'static str,
-    access: &'static str, // "Free" | "Free key" | "Paid key" | "Membership"
-    cadence: &'static str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    live: Option<bool>,
-    url: &'static str,
+/// The master registry, embedded at compile time. Rebuild the API after editing it.
+const REGISTRY_JSON: &str = include_str!("../../config/threat-feeds.json");
+
+/// One registry entry (mirrors `FeedSource` in `src/lib/feed-registry.ts`).
+/// Optional fields are emitted only when set, like the TS type.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedSource {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub data: String,
+    /// "Free" | "Free key" | "Paid key" | "Membership"
+    pub access: String,
+    pub cadence: String,
+    pub url: String,
+    /// The admin switch.
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core: Option<bool>,
+    /// Name of the env var that holds this feed's secret (never the secret).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_env: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
-/// Catalog of 23 sources — kept in sync with `src/lib/data.ts`.
-const SOURCES: &[FeedSource] = &[
-    FeedSource { name: "CISA KEV", category: "Vulnerability", data: "Known exploited CVEs", access: "Free", cadence: "6h", live: Some(true), url: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog" },
-    FeedSource { name: "FIRST EPSS", category: "Vulnerability", data: "Exploit probability", access: "Free", cadence: "24h", live: Some(true), url: "https://www.first.org/epss/" },
-    FeedSource { name: "NVD API 2.0", category: "Vulnerability", data: "CVE, CVSS, CPE, CWE", access: "Free key", cadence: "2h", live: Some(true), url: "https://nvd.nist.gov/developers" },
-    FeedSource { name: "OSV.dev", category: "Vulnerability", data: "Open-source package vulns", access: "Free", cadence: "1h", live: Some(true), url: "https://osv.dev" },
-    FeedSource { name: "GitHub Advisory DB", category: "Vulnerability", data: "GHSA package advisories", access: "Free key", cadence: "1h", live: None, url: "https://github.com/advisories" },
-    FeedSource { name: "MITRE cvelistV5", category: "Vulnerability", data: "Authoritative CVE records", access: "Free", cadence: "1h", live: None, url: "https://github.com/CVEProject/cvelistV5" },
-    FeedSource { name: "Exploit-DB", category: "Vulnerability", data: "Public exploits", access: "Free", cadence: "24h", live: None, url: "https://www.exploit-db.com" },
-    FeedSource { name: "VulnCheck KEV", category: "Vulnerability", data: "Extended KEV", access: "Free key", cadence: "6h", live: None, url: "https://vulncheck.com" },
-    FeedSource { name: "Distro trackers", category: "Vulnerability", data: "Debian/Ubuntu/RHEL/Alpine fix status", access: "Free", cadence: "12h", live: None, url: "https://security-tracker.debian.org" },
-    FeedSource { name: "CISA ICS advisories", category: "Advisories", data: "ICS / OT advisories", access: "Free", cadence: "6h", live: None, url: "https://www.cisa.gov/news-events/cybersecurity-advisories" },
-    FeedSource { name: "ENISA EUVD", category: "Advisories", data: "EU vulnerability database", access: "Free", cadence: "6h", live: None, url: "https://euvd.enisa.europa.eu" },
-    FeedSource { name: "BSI CERT-Bund / CERT/CC", category: "Advisories", data: "National CERT advisories", access: "Free", cadence: "12h", live: None, url: "https://wid.cert-bund.de" },
-    FeedSource { name: "Vendor CSAF feeds", category: "Advisories", data: "Siemens, Bosch, Cisco, Red Hat CSAF 2.0", access: "Free", cadence: "6h", live: None, url: "https://csaf.io" },
-    FeedSource { name: "Auto-ISAC", category: "Advisories", data: "Automotive threat sharing", access: "Membership", cadence: "24h", live: None, url: "https://automotiveisac.com" },
-    FeedSource { name: "MITRE ATT&CK STIX", category: "Actors & TTPs", data: "Actors, techniques, software", access: "Free", cadence: "weekly", live: None, url: "https://attack.mitre.org" },
-    FeedSource { name: "AlienVault OTX", category: "Actors & TTPs", data: "Pulses, IOCs", access: "Free key", cadence: "1h", live: None, url: "https://otx.alienvault.com" },
-    FeedSource { name: "abuse.ch", category: "IOCs", data: "URLhaus, MalwareBazaar, ThreatFox, Feodo", access: "Free", cadence: "15m", live: None, url: "https://abuse.ch" },
-    FeedSource { name: "MISP / CIRCL feeds", category: "IOCs", data: "Shared community IOCs", access: "Free", cadence: "1h", live: None, url: "https://www.circl.lu/doc/misp/feed-osint/" },
-    FeedSource { name: "GreyNoise Community", category: "IOCs", data: "Scanning IPs & CVE exploitation", access: "Free key", cadence: "1h", live: None, url: "https://www.greynoise.io" },
-    FeedSource { name: "Shodan / Censys", category: "Exposure", data: "Internet-exposed devices", access: "Paid key", cadence: "24h", live: None, url: "https://www.shodan.io" },
-    FeedSource { name: "VirusTotal", category: "IOCs", data: "File/URL reputation", access: "Free key", cadence: "on demand", live: None, url: "https://www.virustotal.com" },
-    FeedSource { name: "Security news RSS", category: "Early signals", data: "BleepingComputer, The Record, SecurityWeek", access: "Free", cadence: "15m", live: None, url: "https://www.bleepingcomputer.com/feed/" },
-    FeedSource { name: "GitHub PoC watch", category: "Early signals", data: "New exploit repos per CVE", access: "Free key", cadence: "1h", live: None, url: "https://github.com/search" },
-];
+#[derive(Debug, Deserialize)]
+struct Registry {
+    #[allow(dead_code)]
+    version: u32,
+    feeds: Vec<FeedSource>,
+}
+
+/// Parse the embedded registry once. Panics at first use if the JSON is invalid,
+/// which surfaces a broken config immediately rather than silently serving nothing.
+pub fn registry() -> &'static [FeedSource] {
+    static REG: OnceLock<Vec<FeedSource>> = OnceLock::new();
+    REG.get_or_init(|| {
+        let reg: Registry =
+            serde_json::from_str(REGISTRY_JSON).expect("config/threat-feeds.json is invalid");
+        let mut seen = HashSet::new();
+        for f in &reg.feeds {
+            assert!(seen.insert(f.id.clone()), "config/threat-feeds.json: duplicate feed id {}", f.id);
+        }
+        reg.feeds
+    })
+}
+
+/// Ids forced off by the `VSOC_FEEDS_DISABLE` env override (comma-separated).
+fn env_disabled() -> HashSet<String> {
+    std::env::var("VSOC_FEEDS_DISABLE")
+        .ok()
+        .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
+        .unwrap_or_default()
+}
 
 /// Result of a live reachability probe.
 #[derive(Clone, Copy)]
@@ -62,45 +87,72 @@ struct Probe {
     ms: u128,
 }
 
+/// Run a probe only if the feed is active; otherwise skip the network call entirely.
+async fn maybe<F: Future<Output = Probe>>(run: bool, f: F) -> Option<Probe> {
+    if run {
+        Some(f.await)
+    } else {
+        None
+    }
+}
+
 /// `GET /api/intel/feed-status`
 pub async fn status(State(state): State<AppState>) -> Json<Value> {
     let fetched_at = crate::intel::now_iso8601();
+    let reg = registry();
+    let forced_off = env_disabled();
+    let is_active = |s: &FeedSource| s.enabled && !forced_off.contains(&s.id);
+    let want = |id: &str| reg.iter().any(|s| s.id == id && is_active(s));
 
-    // Probe the four keyless, worker-safe feeds concurrently.
+    // Probe the keyless, worker-safe feeds concurrently — but only the ones that are on.
     let (kev, epss, osv, nvd) = tokio::join!(
-        probe_head(&state.http, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"),
-        probe_get(&state.http, "https://api.first.org/data/v1/epss?limit=1"),
-        probe_osv(&state.http),
-        probe_get(&state.http, "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1"),
+        maybe(want("kev"), probe_head(&state.http, "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json")),
+        maybe(want("epss"), probe_get(&state.http, "https://api.first.org/data/v1/epss?limit=1")),
+        maybe(want("osv"), probe_osv(&state.http)),
+        maybe(want("nvd"), probe_get(&state.http, "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1")),
     );
 
-    // Map probe results back onto catalog names.
-    let live_for = |name: &str| -> Option<Probe> {
-        match name {
-            "CISA KEV" => Some(kev),
-            "FIRST EPSS" => Some(epss),
-            "OSV.dev" => Some(osv),
-            "NVD API 2.0" => Some(nvd),
+    let live_for = |id: &str| -> Option<Probe> {
+        match id {
+            "kev" => kev,
+            "epss" => epss,
+            "osv" => osv,
+            "nvd" => nvd,
             _ => None,
         }
     };
 
-    let feeds: Vec<Value> = SOURCES
+    let feeds: Vec<Value> = reg
         .iter()
         .map(|s| {
-            let (status, ms) = match live_for(s.name) {
-                Some(p) => (if p.ok { "live" } else { "unreachable" }, Some(p.ms)),
-                None => {
-                    let st = match s.access {
-                        "Free key" | "Paid key" | "Membership" => "key-required",
-                        _ => "planned",
-                    };
-                    (st, None)
+            let active = is_active(s);
+            let disabled_by: Option<&str> = if !s.enabled {
+                Some("config")
+            } else if forced_off.contains(&s.id) {
+                Some("env")
+            } else {
+                None
+            };
+            let (status, ms): (&str, Option<u128>) = if !active {
+                ("disabled", None)
+            } else {
+                match live_for(&s.id) {
+                    Some(p) => (if p.ok { "live" } else { "unreachable" }, Some(p.ms)),
+                    None => {
+                        let key_missing = s
+                            .auth_env
+                            .as_deref()
+                            .map(|e| std::env::var(e).map(|v| v.is_empty()).unwrap_or(true))
+                            .unwrap_or(false);
+                        (if key_missing { "key-required" } else { "planned" }, None)
+                    }
                 }
             };
-            // Spread the source fields, then add status + ms (mirrors `...s`).
+            // Spread the source fields, then add the runtime state (mirrors `{ ...s, active, disabledBy, status, ms }`).
             let mut v = serde_json::to_value(s).unwrap_or_else(|_| json!({}));
             if let Value::Object(map) = &mut v {
+                map.insert("active".into(), json!(active));
+                map.insert("disabledBy".into(), json!(disabled_by));
                 map.insert("status".into(), json!(status));
                 map.insert("ms".into(), json!(ms));
             }
@@ -112,11 +164,13 @@ pub async fn status(State(state): State<AppState>) -> Json<Value> {
         .iter()
         .filter(|f| f.get("status").and_then(Value::as_str) == Some("live"))
         .count();
+    let enabled_count = reg.iter().filter(|s| is_active(s)).count();
 
     Json(json!({
         "fetchedAt": fetched_at,
         "feeds": feeds,
         "liveCount": live_count,
+        "enabledCount": enabled_count,
         "total": feeds.len(),
     }))
 }

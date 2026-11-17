@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { sources, type FeedSource } from "@/lib/data";
+import { feeds, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 
 export type KevItem = {
   cveID: string; vendorProject: string; product: string; vulnerabilityName: string;
@@ -81,7 +81,7 @@ export const getNvdRecent = createServerFn({ method: "GET" }).handler(async () =
   }
 });
 
-export type FeedStatus = FeedSource & { status: "live" | "unreachable" | "key-required" | "planned"; ms: number | null };
+export type FeedStatus = FeedState & { status: "live" | "unreachable" | "key-required" | "planned" | "disabled"; ms: number | null };
 
 /** Probe one URL with a short timeout; returns reachability + latency. */
 async function probe(url: string, init?: RequestInit): Promise<{ ok: boolean; ms: number }> {
@@ -98,27 +98,39 @@ async function probe(url: string, init?: RequestInit): Promise<{ ok: boolean; ms
   }
 }
 
-/** Live: real reachability status for the feed catalog. Keyless feeds are probed now; keyed/heavy feeds are reported by access level. */
+/**
+ * Live: real reachability status for the master feed registry (config/threat-feeds.json).
+ * Feeds switched off there (or via VSOC_FEEDS_DISABLE) are reported as `disabled` and never probed.
+ * Of the enabled feeds, the keyless probe-safe ones are checked now; the rest are reported by access level.
+ */
 export const getFeedStatus = createServerFn({ method: "GET" }).handler(async () => {
   const fetchedAt = new Date().toISOString();
-  // Keyless, Worker-safe feeds we probe live. Match by catalog source name.
+  const states = resolveFeedStates(feeds, process.env["VSOC_FEEDS_DISABLE"]);
+  // Keyless, Worker-safe feeds we probe live. Keyed by registry id.
   const probes: Record<string, () => Promise<{ ok: boolean; ms: number }>> = {
-    "CISA KEV": () => probe("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", { method: "HEAD" }),
-    "FIRST EPSS": () => probe("https://api.first.org/data/v1/epss?limit=1"),
-    "OSV.dev": () => probe("https://api.osv.dev/v1/query", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ package: { name: "left-pad", ecosystem: "npm" }, version: "0.0.1" }) }),
-    "NVD API 2.0": () => probe("https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1"),
+    kev: () => probe("https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json", { method: "HEAD" }),
+    epss: () => probe("https://api.first.org/data/v1/epss?limit=1"),
+    osv: () => probe("https://api.osv.dev/v1/query", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ package: { name: "left-pad", ecosystem: "npm" }, version: "0.0.1" }) }),
+    nvd: () => probe("https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1"),
   };
-  const probeNames = Object.keys(probes);
-  const results = await Promise.all(probeNames.map((n) => probes[n]!()));
-  const liveMap = new Map(probeNames.map((n, i) => [n, results[i]!]));
+  const toProbe = states.filter((s) => s.active && probes[s.id] !== undefined);
+  const results = await Promise.all(toProbe.map((s) => probes[s.id]!()));
+  const liveMap = new Map(toProbe.map((s, i) => [s.id, results[i]!]));
 
-  const feeds: FeedStatus[] = sources.map((s) => {
-    const r = liveMap.get(s.name);
+  const out: FeedStatus[] = states.map((s) => {
+    if (!s.active) return { ...s, status: "disabled", ms: null };
+    const r = liveMap.get(s.id);
     if (r) return { ...s, status: r.ok ? "live" : "unreachable", ms: r.ms };
-    if (s.access === "Free key" || s.access === "Paid key" || s.access === "Membership") return { ...s, status: "key-required", ms: null };
+    if (s.authEnv && !process.env[s.authEnv]) return { ...s, status: "key-required", ms: null };
     return { ...s, status: "planned", ms: null };
   });
-  return { fetchedAt, feeds, liveCount: feeds.filter((f) => f.status === "live").length, total: feeds.length };
+  return {
+    fetchedAt,
+    feeds: out,
+    liveCount: out.filter((f) => f.status === "live").length,
+    enabledCount: states.filter((s) => s.active).length,
+    total: out.length,
+  };
 });
 
 /** Live: OSV.dev lookup for a package/version. */

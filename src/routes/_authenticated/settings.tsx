@@ -34,9 +34,13 @@ function SettingsPage() {
     setMsg(null);
     try {
       const r = await runNow();
-      const kev = "itemsIn" in r.kev ? `+${r.kev.itemsNew} new / ${r.kev.itemsIn} in` : `error: ${"error" in r.kev ? r.kev.error : "failed"}`;
-      const epss = "itemsIn" in r.epss ? `${r.epss.itemsNew} enriched` : `error: ${"error" in r.epss ? r.epss.error : "failed"}`;
-      setMsg(`Synced — KEV ${kev}; EPSS ${epss}.`);
+      const parts = r.results.map((x) =>
+        x.skipped === "disabled" ? `${x.source} skipped (off)`
+          : x.skipped === "no-adapter" ? `${x.source} no adapter`
+          : x.ok ? `${x.source} +${x.itemsNew ?? 0} new / ${x.itemsIn ?? 0} in`
+          : `${x.source} error: ${x.error ?? "failed"}`,
+      );
+      setMsg(parts.length ? `Synced — ${parts.join("; ")}.` : "Nothing to run: no enabled feed has an adapter.");
       await Promise.all([qc.invalidateQueries({ queryKey: ["feed-health"] }), qc.invalidateQueries({ queryKey: ["workspace"] })]);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Sync failed");
@@ -90,7 +94,7 @@ function SettingsPage() {
       </div>
 
       <Panel
-        title="Feed health · Lovable Cloud ingestion"
+        title={`Feed health · master registry${health.data ? ` · ${health.data.enabledCount}/${health.data.sources.length} on` : ""}`}
         className="mt-4"
         action={ws.data?.isAdmin ? <Button size="sm" disabled={busy} onClick={sync}>{busy ? "Syncing…" : "Run feeds now"}</Button> : null}
       >
@@ -98,19 +102,21 @@ function SettingsPage() {
         {health.isError ? <p className="text-sm text-muted-foreground">Sign in to load feed health.</p>
           : !health.data ? <p className="text-sm text-muted-foreground">Loading…</p>
           : (
-            <DataTable head={["Source", "Category", "Cadence", "Last run", "Result", "Status"]}>
+            <DataTable head={["Source", "Category", "Cadence", "Enabled", "Last run", "Result", "Status"]}>
               {health.data.sources.map((s) => (
                 <tr key={s.id}>
-                  <td className="font-medium">{s.name}</td>
+                  <td className="font-medium">{s.name}{s.core && <span className="ml-1 text-[10px] uppercase tracking-wide text-muted-foreground">core</span>}</td>
                   <td className="text-xs text-muted-foreground">{s.category}</td>
                   <td className="font-mono text-xs">{s.cadence}</td>
+                  <td>{s.enabled ? <Tag tone="ok">on</Tag> : <Tag>{s.disabledBy === "env" ? "off (env)" : "off"}</Tag>}</td>
                   <td className="font-mono text-xs">{s.lastRun ? new Date(s.lastRun.started_at).toLocaleString() : "—"}</td>
                   <td className="font-mono text-xs">{s.lastRun ? `+${s.lastRun.items_new} / ${s.lastRun.items_in}` : "—"}</td>
-                  <td>{!s.lastRun ? <Tag>never run</Tag> : s.lastRun.status === "ok" ? <Tag tone="ok">ok</Tag> : s.lastRun.status === "error" ? <Tag tone="critical">error</Tag> : <Tag tone="intel">{s.lastRun.status}</Tag>}</td>
+                  <td>{!s.enabled ? <Tag>disabled</Tag> : !s.hasAdapter ? <Tag>catalog only</Tag> : !s.lastRun ? <Tag>never run</Tag> : s.lastRun.status === "ok" ? <Tag tone="ok">ok</Tag> : s.lastRun.status === "error" ? <Tag tone="critical">error</Tag> : <Tag tone="intel">{s.lastRun.status}</Tag>}</td>
                 </tr>
               ))}
             </DataTable>
           )}
+        <p className="mt-3 text-xs text-muted-foreground">Admins switch feeds on or off in <code>config/threat-feeds.json</code> (set <code>enabled</code>, then redeploy). <code>VSOC_FEEDS_DISABLE=id,id</code> forces feeds off in an emergency. A disabled feed is never fetched.</p>
       </Panel>
       {!ws.data?.isAdmin && <p className="mt-3 text-xs text-muted-foreground">Feed sync requires an admin role and the <code>SUPABASE_SERVICE_ROLE_KEY</code> server env var. Scheduled ingestion runs via <code>/api/public/cron/feeds</code>.</p>}
     </>

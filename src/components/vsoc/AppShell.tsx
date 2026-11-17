@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
-import { Activity, Boxes, Bug, FileBarChart, Home, Plug, Radar, Settings, ShieldAlert, ShieldCheck, Truck } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Activity, Boxes, Bug, FileBarChart, Home, Moon, Plug, Radar, Settings, ShieldAlert, ShieldCheck, Sun, Truck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const nav = [
   { to: "/", label: "Home", icon: Home },
@@ -14,6 +15,37 @@ const nav = [
   { to: "/integrations", label: "Integrations", icon: Plug },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem("vsoc-theme");
+    const initialTheme = savedTheme === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = initialTheme;
+    setTheme(initialTheme);
+  }, []);
+
+  const nextTheme = theme === "dark" ? "light" : "dark";
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="h-7 w-7 rounded-sm text-muted-foreground"
+      aria-label={`Switch to ${nextTheme} theme`}
+      title={`Switch to ${nextTheme} theme`}
+      onClick={() => {
+        document.documentElement.dataset.theme = nextTheme;
+        window.localStorage.setItem("vsoc-theme", nextTheme);
+        setTheme(nextTheme);
+      }}
+    >
+      {theme === "dark" ? <Sun /> : <Moon />}
+    </Button>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -51,6 +83,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           {nav.map((n) => (
             <Link key={n.to} to={n.to} activeOptions={{ exact: n.to === "/" }} className="whitespace-nowrap rounded px-2 py-1 text-xs text-muted-foreground" activeProps={{ className: "!bg-muted !text-primary" }}>{n.label}</Link>
           ))}
+        </div>
+        <div className="flex justify-end px-4 pt-2 md:px-8">
+          <ThemeToggle />
         </div>
         <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>

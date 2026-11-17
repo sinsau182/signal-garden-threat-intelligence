@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Area, AreaChart, Bar as RBar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { getLiveIntel, getNvdRecent, getFeedStatus, queryOsv } from "@/lib/intel.functions";
 import { actors, findings, products, tactics } from "@/lib/data";
+import { feeds } from "@/lib/feed-registry";
 import { DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -165,19 +166,21 @@ function ThreatIntel() {
 
         <TabsContent value="sources" className="mt-4">
           <Panel
-            title={`Feed catalog · ${feedStatus.data?.total ?? "…"} sources`}
+            title={`Master feed registry · ${feedStatus.data ? `${feedStatus.data.enabledCount}/${feedStatus.data.total} enabled` : `${feeds.length} sources`}`}
             action={feedStatus.data ? <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><span className="pulse-dot h-2 w-2 rounded-full bg-ok" />{feedStatus.data.liveCount} live now · probed {new Date(feedStatus.data.fetchedAt).toLocaleTimeString()}</span> : null}
           >
-            <DataTable head={["Source", "Category", "Data", "Access", "Cadence", "Status"]}>
+            <DataTable head={["Source", "Category", "Data", "Access", "Cadence", "Enabled", "Status"]}>
               {(feedStatus.data?.feeds ?? []).map((s) => (
-                <tr key={s.name}>
-                  <td><a href={s.url} target="_blank" rel="noreferrer" className="font-medium hover:text-primary">{s.name}</a></td>
+                <tr key={s.id} className={s.active ? undefined : "opacity-60"}>
+                  <td><a href={s.url} target="_blank" rel="noreferrer" className="font-medium hover:text-primary">{s.name}</a>{s.core && <span className="ml-1 text-[10px] uppercase tracking-wide text-muted-foreground">core</span>}</td>
                   <td className="text-xs text-muted-foreground">{s.category}</td>
                   <td className="text-xs">{s.data}</td>
                   <td><Tag tone={s.access === "Free" ? "ok" : s.access === "Free key" ? "intel" : "primary"}>{s.access}</Tag></td>
                   <td className="font-mono text-xs">{s.cadence}</td>
+                  <td>{s.active ? <Tag tone="ok">on</Tag> : <Tag>{s.disabledBy === "env" ? "off (env)" : "off"}</Tag>}</td>
                   <td>
-                    {s.status === "live" ? <Tag tone="ok">● live{s.ms != null ? ` ${s.ms}ms` : ""}</Tag>
+                    {s.status === "disabled" ? <Tag>disabled</Tag>
+                      : s.status === "live" ? <Tag tone="ok">● live{s.ms != null ? ` ${s.ms}ms` : ""}</Tag>
                       : s.status === "unreachable" ? <Tag tone="critical">unreachable</Tag>
                       : s.status === "key-required" ? <Tag tone="intel">key required</Tag>
                       : <Tag>planned</Tag>}
@@ -186,6 +189,7 @@ function ThreatIntel() {
               ))}
             </DataTable>
             {!feedStatus.data && <p className="text-sm text-muted-foreground">Probing live feeds…</p>}
+            <p className="mt-3 text-xs text-muted-foreground">This list is <code>config/threat-feeds.json</code>. Admins switch a feed on or off there; a disabled feed is never probed or ingested.</p>
           </Panel>
         </TabsContent>
       </Tabs>
@@ -195,7 +199,7 @@ function ThreatIntel() {
 
 function Pipeline() {
   const steps = [
-    ["Fetch", "23 feed adapters"], ["Normalize", "CVE JSON / STIX 2.1"], ["Enrich", "EPSS · KEV · ATT&CK · CWE"],
+    ["Fetch", `${feeds.length} feeds in registry`], ["Normalize", "CVE JSON / STIX 2.1"], ["Enrich", "EPSS · KEV · ATT&CK · CWE"],
     ["Correlate", "purl / CPE vs SBOMs"], ["Score", "explainable 0–100"], ["Act", "alerts · PSIRT · VEX"],
   ];
   return (
