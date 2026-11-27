@@ -8,6 +8,7 @@ use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::auth::AuthUser;
 use crate::AppState;
 
 const NVD_URL: &str =
@@ -78,7 +79,7 @@ struct NvdCvssData {
 }
 
 /// `GET /api/intel/nvd`
-pub async fn recent(State(state): State<AppState>) -> Json<Value> {
+pub async fn recent(_user: AuthUser, State(state): State<AppState>) -> Json<Value> {
     let fetched_at = crate::intel::now_iso8601();
     let key = std::env::var("NVD_API_KEY").ok().filter(|k| !k.is_empty());
 
@@ -127,9 +128,10 @@ async fn build(
                 .map(|d| d.value.clone())
                 .unwrap_or_default();
             // Prefer CVSS v3.1, fall back to v3.0 — first metric of each.
-            let metric = cve.metrics.as_ref().and_then(|m| {
-                m.v31.first().or_else(|| m.v30.first())
-            });
+            let metric = cve
+                .metrics
+                .as_ref()
+                .and_then(|m| m.v31.first().or_else(|| m.v30.first()));
             NvdItem {
                 id: cve.id,
                 published: cve.published,

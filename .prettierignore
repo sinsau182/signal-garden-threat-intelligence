@@ -6,3 +6,12 @@ pnpm-lock.yaml
 package-lock.json
 bun.lock
 routeTree.gen.ts
+api/target
+.tanstack
+.nitro
+
+# Lovable-managed / generated: do not reformat (avoids sync conflicts)
+AGENTS.md
+.lovable
+src/integrations/supabase
+src/integrations/lovable

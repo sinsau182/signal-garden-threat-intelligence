@@ -1,0 +1,346 @@
+/*
+ * vSOC login theme. Keep these values in sync with the dark tokens in
+ * src/styles.css (:root). Keycloak serves this page on its own origin, so it
+ * cannot read the app's stylesheet or the user's light/dark choice.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
+
+:root,
+:root.pf-v5-theme-dark {
+  /* App tokens (src/styles.css, dark) */
+  --vsoc-radius: 0.375rem;
+  --vsoc-background: oklch(0.13 0.004 30);
+  --vsoc-foreground: oklch(0.94 0.005 35);
+  --vsoc-panel: oklch(0.17 0.005 30);
+  --vsoc-card: oklch(0.18 0.006 30);
+  --vsoc-primary: oklch(0.64 0.23 28);
+  --vsoc-primary-hover: color-mix(in oklab, oklch(0.64 0.23 28) 90%, black);
+  --vsoc-primary-foreground: oklch(0.99 0 0);
+  --vsoc-secondary: oklch(0.24 0.006 30);
+  --vsoc-muted: oklch(0.22 0.005 30);
+  --vsoc-muted-foreground: oklch(0.69 0.008 35);
+  --vsoc-accent: oklch(0.26 0.025 28);
+  --vsoc-intel: oklch(0.76 0.035 245);
+  --vsoc-critical: oklch(0.65 0.23 27);
+  --vsoc-medium: oklch(0.8 0.15 75);
+  --vsoc-ok: oklch(0.76 0.14 150);
+  --vsoc-border: oklch(0.3 0.008 30);
+  --vsoc-input: oklch(0.3 0.008 30);
+  --vsoc-font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --vsoc-font-display: "Chakra Petch", ui-sans-serif, sans-serif;
+  --vsoc-font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* PatternFly globals mapped onto the app tokens */
+  --pf-v5-global--FontFamily--text: var(--vsoc-font-sans);
+  --pf-v5-global--FontFamily--heading: var(--vsoc-font-display);
+  --pf-v5-global--FontFamily--monospace: var(--vsoc-font-mono);
+  --pf-v5-global--FontFamily--redhat-updated--sans-serif: var(--vsoc-font-sans);
+  --pf-v5-global--FontFamily--redhat-updated--heading--sans-serif: var(--vsoc-font-display);
+
+  --pf-v5-global--BackgroundColor--100: var(--vsoc-background);
+  --pf-v5-global--BackgroundColor--200: var(--vsoc-panel);
+  --pf-v5-global--BackgroundColor--300: var(--vsoc-panel);
+  --pf-v5-global--BackgroundColor--400: var(--vsoc-muted);
+  --pf-v5-global--BackgroundColor--light-100: var(--vsoc-panel);
+  --pf-v5-global--BackgroundColor--dark-100: var(--vsoc-background);
+
+  --pf-v5-global--Color--100: var(--vsoc-foreground);
+  --pf-v5-global--Color--200: var(--vsoc-muted-foreground);
+  --pf-v5-global--Color--light-100: var(--vsoc-foreground);
+  --pf-v5-global--Color--light-200: var(--vsoc-muted-foreground);
+
+  --pf-v5-global--BorderColor--100: var(--vsoc-border);
+  --pf-v5-global--BorderColor--200: var(--vsoc-border);
+  --pf-v5-global--BorderColor--300: var(--vsoc-border);
+  --pf-v5-global--BorderColor--400: var(--vsoc-input);
+
+  --pf-v5-global--primary-color--100: var(--vsoc-primary);
+  --pf-v5-global--primary-color--200: var(--vsoc-primary-hover);
+  --pf-v5-global--primary-color--dark-100: var(--vsoc-primary);
+  --pf-v5-global--primary-color--light-100: var(--vsoc-primary);
+  --pf-v5-global--active-color--100: var(--vsoc-primary);
+  --pf-v5-global--active-color--200: var(--vsoc-accent);
+  --pf-v5-global--active-color--300: var(--vsoc-primary);
+  --pf-v5-global--active-color--400: var(--vsoc-primary);
+
+  --pf-v5-global--link--Color: var(--vsoc-primary);
+  --pf-v5-global--link--Color--hover: var(--vsoc-foreground);
+  --pf-v5-global--link--Color--dark: var(--vsoc-primary);
+  --pf-v5-global--link--Color--dark--hover: var(--vsoc-foreground);
+  --pf-v5-global--link--Color--light: var(--vsoc-primary);
+  --pf-v5-global--link--Color--light--hover: var(--vsoc-foreground);
+  --pf-v5-global--link--Color--visited: var(--vsoc-primary);
+
+  --pf-v5-global--danger-color--100: var(--vsoc-critical);
+  --pf-v5-global--danger-color--200: var(--vsoc-critical);
+  --pf-v5-global--warning-color--100: var(--vsoc-medium);
+  --pf-v5-global--success-color--100: var(--vsoc-ok);
+  --pf-v5-global--info-color--100: var(--vsoc-intel);
+
+  --pf-v5-global--BorderRadius--sm: var(--vsoc-radius);
+  --pf-v5-global--BoxShadow--xl: 0 24px 48px -24px rgb(0 0 0 / 0.6);
+
+  /* keycloak.v2 hooks */
+  --keycloak-card-top-color: var(--vsoc-primary);
+  --keycloak-bg-logo-url: none;
+}
+
+/* Page: the app's background with its red corner glow */
+.login-pf body,
+body#keycloak-bg {
+  background: radial-gradient(
+      circle at 20% 0%,
+      color-mix(in oklab, var(--vsoc-primary) 8%, transparent),
+      transparent 50%
+    ),
+    var(--vsoc-background);
+  background-attachment: fixed;
+  color: var(--vsoc-foreground);
+  font-family: var(--vsoc-font-sans);
+}
+
+.pf-v5-c-login__container {
+  grid-template-columns: minmax(0, 26rem);
+}
+
+/* Brand: the same "V" tile and wordmark as the app's sign-in page */
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  font-family: var(--vsoc-font-display);
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--vsoc-foreground) !important;
+}
+#kc-header-wrapper::before {
+  content: "V";
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--vsoc-radius);
+  background: var(--vsoc-primary);
+  color: var(--vsoc-primary-foreground);
+  font-family: var(--vsoc-font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+/* Card: the app's .panel */
+.pf-v5-c-login__main {
+  background-color: var(--vsoc-panel);
+  border: 1px solid var(--vsoc-border);
+  border-radius: calc(var(--vsoc-radius) + 2px);
+  overflow: hidden;
+}
+.pf-v5-c-login__main-header {
+  border-top: 2px solid var(--vsoc-primary);
+}
+#kc-page-title,
+.pf-v5-c-title {
+  font-family: var(--vsoc-font-display);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--vsoc-foreground);
+}
+.pf-v5-c-login__main-header .pf-v5-c-title.pf-m-3xl {
+  font-size: 1.5rem;
+}
+
+/* Labels: the app's .label-caps */
+.pf-v5-c-form__label-text {
+  font-family: var(--vsoc-font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--vsoc-muted-foreground);
+}
+.pf-v5-c-form__label-required {
+  color: var(--vsoc-primary);
+}
+
+/* Inputs: bordered boxes like the app's inputs */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--vsoc-background);
+  --pf-v5-c-form-control--Color: var(--vsoc-foreground);
+  --pf-v5-c-form-control--before--BorderTopColor: var(--vsoc-input);
+  --pf-v5-c-form-control--before--BorderRightColor: var(--vsoc-input);
+  --pf-v5-c-form-control--before--BorderBottomColor: var(--vsoc-input);
+  --pf-v5-c-form-control--before--BorderLeftColor: var(--vsoc-input);
+  --pf-v5-c-form-control--after--BorderBottomColor: transparent;
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: transparent;
+  --pf-v5-c-form-control--focus--after--BorderBottomColor: transparent;
+  --pf-v5-c-form-control--m-readonly--BackgroundColor: var(--vsoc-muted);
+  border-radius: var(--vsoc-radius);
+}
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border-radius: var(--vsoc-radius);
+}
+.pf-v5-c-form-control:focus-within {
+  outline: 2px solid color-mix(in oklab, var(--vsoc-primary) 55%, transparent);
+  outline-offset: 1px;
+}
+.pf-v5-c-form-control.pf-m-error {
+  --pf-v5-c-form-control--before--BorderTopColor: var(--vsoc-critical);
+  --pf-v5-c-form-control--before--BorderRightColor: var(--vsoc-critical);
+  --pf-v5-c-form-control--before--BorderBottomColor: var(--vsoc-critical);
+  --pf-v5-c-form-control--before--BorderLeftColor: var(--vsoc-critical);
+}
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select,
+.pf-v5-c-form-control > textarea {
+  font-family: var(--vsoc-font-sans);
+}
+
+/* Buttons */
+.pf-v5-c-button {
+  border-radius: var(--vsoc-radius);
+  font-family: var(--vsoc-font-sans);
+  font-weight: 500;
+}
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--vsoc-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--vsoc-primary-hover);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--vsoc-primary-hover);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--vsoc-primary-hover);
+  --pf-v5-c-button--m-primary--Color: var(--vsoc-primary-foreground);
+  --pf-v5-c-button--m-primary--hover--Color: var(--vsoc-primary-foreground);
+  --pf-v5-c-button--m-primary--focus--Color: var(--vsoc-primary-foreground);
+  --pf-v5-c-button--m-primary--active--Color: var(--vsoc-primary-foreground);
+}
+.pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--m-secondary--BackgroundColor: var(--vsoc-background);
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--vsoc-accent);
+  --pf-v5-c-button--m-secondary--focus--BackgroundColor: var(--vsoc-accent);
+  --pf-v5-c-button--m-secondary--Color: var(--vsoc-foreground);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--vsoc-foreground);
+  --pf-v5-c-button--m-secondary--focus--Color: var(--vsoc-foreground);
+  --pf-v5-c-button--m-secondary--after--BorderColor: var(--vsoc-input);
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: var(--vsoc-input);
+  --pf-v5-c-button--m-secondary--focus--after--BorderColor: var(--vsoc-primary);
+}
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--m-control--BackgroundColor: var(--vsoc-background);
+  --pf-v5-c-button--m-control--Color: var(--vsoc-muted-foreground);
+  --pf-v5-c-button--m-control--hover--Color: var(--vsoc-foreground);
+  --pf-v5-c-button--m-control--after--BorderTopColor: var(--vsoc-input);
+  --pf-v5-c-button--m-control--after--BorderRightColor: var(--vsoc-input);
+  --pf-v5-c-button--m-control--after--BorderBottomColor: var(--vsoc-input);
+  --pf-v5-c-button--m-control--after--BorderLeftColor: var(--vsoc-input);
+}
+.pf-v5-c-button.pf-m-link {
+  --pf-v5-c-button--m-link--Color: var(--vsoc-primary);
+  --pf-v5-c-button--m-link--hover--Color: var(--vsoc-foreground);
+}
+a {
+  color: var(--vsoc-primary);
+}
+a:hover {
+  color: var(--vsoc-foreground);
+}
+
+/* Checkboxes and radios pick up the brand color */
+.pf-v5-c-check__input,
+input[type="radio"] {
+  accent-color: var(--vsoc-primary);
+}
+
+/* Alerts: the app's tinted callouts */
+.pf-v5-c-alert {
+  --pf-v5-c-alert--BackgroundColor: var(--vsoc-card);
+  --pf-v5-c-alert--BorderTopColor: var(--vsoc-intel);
+  --pf-v5-c-alert__title--Color: var(--vsoc-foreground);
+  border: 1px solid var(--vsoc-border);
+  border-radius: var(--vsoc-radius);
+}
+.pf-v5-c-alert.pf-m-danger {
+  --pf-v5-c-alert--BorderTopColor: var(--vsoc-critical);
+  background: color-mix(in oklab, var(--vsoc-critical) 10%, var(--vsoc-panel));
+  border-color: color-mix(in oklab, var(--vsoc-critical) 40%, transparent);
+}
+.pf-v5-c-alert.pf-m-warning {
+  --pf-v5-c-alert--BorderTopColor: var(--vsoc-medium);
+  background: color-mix(in oklab, var(--vsoc-medium) 10%, var(--vsoc-panel));
+  border-color: color-mix(in oklab, var(--vsoc-medium) 40%, transparent);
+}
+.pf-v5-c-alert.pf-m-success {
+  --pf-v5-c-alert--BorderTopColor: var(--vsoc-ok);
+  background: color-mix(in oklab, var(--vsoc-ok) 10%, var(--vsoc-panel));
+  border-color: color-mix(in oklab, var(--vsoc-ok) 40%, transparent);
+}
+.pf-v5-c-alert.pf-m-info {
+  background: color-mix(in oklab, var(--vsoc-intel) 10%, var(--vsoc-panel));
+  border-color: color-mix(in oklab, var(--vsoc-intel) 40%, transparent);
+}
+.pf-v5-c-helper-text__item.pf-m-error,
+.kc-feedback-text.pf-m-error {
+  --pf-v5-c-helper-text__item--m-error--Color: var(--vsoc-critical);
+  color: var(--vsoc-critical);
+}
+
+/* Authenticator selection and OTP device tiles */
+.pf-v5-c-tile {
+  --pf-v5-c-tile--BackgroundColor: var(--vsoc-background);
+  --pf-v5-c-tile--before--BorderColor: var(--vsoc-border);
+  --pf-v5-c-tile--hover--before--BorderColor: var(--vsoc-primary);
+  --pf-v5-c-tile--m-selected--before--BorderColor: var(--vsoc-primary);
+  --pf-v5-c-tile__title--Color: var(--vsoc-foreground);
+  --pf-v5-c-tile__icon--Color: var(--vsoc-primary);
+  border-radius: var(--vsoc-radius);
+}
+.pf-v5-c-tile::before {
+  border-radius: var(--vsoc-radius);
+}
+
+/* TOTP setup: keep the QR code readable on the dark card */
+#kc-totp-secret-qr-code {
+  background: #fff;
+  padding: 0.5rem;
+  border-radius: var(--vsoc-radius);
+}
+#kc-totp-secret-key,
+#kc-recovery-codes-list,
+code,
+pre {
+  font-family: var(--vsoc-font-mono);
+}
+
+/* Footer band (e.g. "Back to application") */
+.pf-v5-c-login__main-footer-band {
+  border-color: var(--vsoc-border);
+  color: var(--vsoc-muted-foreground);
+}
+.kc-login-tooltip .kc-tooltip-text {
+  background-color: var(--vsoc-card);
+  color: var(--vsoc-foreground);
+  border: 1px solid var(--vsoc-border);
+}
+.kc-login-tooltip .kc-tooltip-text::after {
+  border-color: transparent var(--vsoc-card) transparent transparent;
+}
+
+/* Title takes the full header width (keycloak.v2 reserves 30% for a language picker) */
+@media (min-width: 768px) {
+  div.pf-v5-c-login__main-header {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+/* One focus ring, in the brand color, instead of the browser's white outline */
+.pf-v5-c-form-control > input:focus,
+.pf-v5-c-form-control > input:focus-visible,
+.pf-v5-c-form-control > select:focus-visible,
+.pf-v5-c-form-control > textarea:focus-visible {
+  outline: none;
+}
+.pf-v5-c-form-control:focus-within {
+  --pf-v5-c-form-control--before--BorderTopColor: var(--vsoc-primary);
+  --pf-v5-c-form-control--before--BorderRightColor: var(--vsoc-primary);
+  --pf-v5-c-form-control--before--BorderBottomColor: var(--vsoc-primary);
+  --pf-v5-c-form-control--before--BorderLeftColor: var(--vsoc-primary);
+}

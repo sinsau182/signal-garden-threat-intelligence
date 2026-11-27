@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedComplianceRouteImport } from './routes/_authenticated/compliance'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
@@ -23,6 +22,8 @@ import { Route as AuthenticatedSupplyChainRouteImport } from './routes/_authenti
 import { Route as AuthenticatedThreatIntelRouteImport } from './routes/_authenticated/threat-intel'
 import { Route as AuthenticatedVulnerabilitiesRouteImport } from './routes/_authenticated/vulnerabilities'
 import { Route as AuthenticatedProductsIdRouteImport } from './routes/_authenticated/products.$id'
+import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
+import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
 import { Route as ApiPublicCronFeedsRouteImport } from './routes/api/public/cron/feeds'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -32,11 +33,6 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -98,6 +94,16 @@ const AuthenticatedProductsIdRoute = AuthenticatedProductsIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => AuthenticatedProductsRoute,
 } as any)
+const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
+  id: '/api/auth/callback',
+  path: '/api/auth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
+  id: '/api/auth/login',
+  path: '/api/auth/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronFeedsRoute = ApiPublicCronFeedsRouteImport.update({
   id: '/api/public/cron/feeds',
   path: '/api/public/cron/feeds',
@@ -107,7 +113,6 @@ const ApiPublicCronFeedsRoute = ApiPublicCronFeedsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/compliance': typeof AuthenticatedComplianceRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/products': typeof AuthenticatedProductsRouteWithChildren
@@ -118,11 +123,12 @@ export interface FileRoutesByFullPath {
   '/threat-intel': typeof AuthenticatedThreatIntelRoute
   '/vulnerabilities': typeof AuthenticatedVulnerabilitiesRoute
   '/products/$id': typeof AuthenticatedProductsIdRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/compliance': typeof AuthenticatedComplianceRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/products': typeof AuthenticatedProductsRouteWithChildren
@@ -134,13 +140,14 @@ export interface FileRoutesByTo {
   '/vulnerabilities': typeof AuthenticatedVulnerabilitiesRoute
   '/': typeof AuthenticatedIndexRoute
   '/products/$id': typeof AuthenticatedProductsIdRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/compliance': typeof AuthenticatedComplianceRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/products': typeof AuthenticatedProductsRouteWithChildren
@@ -152,6 +159,8 @@ export interface FileRoutesById {
   '/_authenticated/vulnerabilities': typeof AuthenticatedVulnerabilitiesRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/products/$id': typeof AuthenticatedProductsIdRoute
+  '/api/auth/callback': typeof ApiAuthCallbackRoute
+  '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
 export interface FileRouteTypes {
@@ -159,7 +168,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
-    | '/reset-password'
     | '/compliance'
     | '/integrations'
     | '/products'
@@ -170,11 +178,12 @@ export interface FileRouteTypes {
     | '/threat-intel'
     | '/vulnerabilities'
     | '/products/$id'
+    | '/api/auth/callback'
+    | '/api/auth/login'
     | '/api/public/cron/feeds'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
-    | '/reset-password'
     | '/compliance'
     | '/integrations'
     | '/products'
@@ -186,12 +195,13 @@ export interface FileRouteTypes {
     | '/vulnerabilities'
     | '/'
     | '/products/$id'
+    | '/api/auth/callback'
+    | '/api/auth/login'
     | '/api/public/cron/feeds'
   id:
     | '__root__'
     | '/_authenticated'
     | '/auth'
-    | '/reset-password'
     | '/_authenticated/compliance'
     | '/_authenticated/integrations'
     | '/_authenticated/products'
@@ -203,13 +213,16 @@ export interface FileRouteTypes {
     | '/_authenticated/vulnerabilities'
     | '/_authenticated/'
     | '/_authenticated/products/$id'
+    | '/api/auth/callback'
+    | '/api/auth/login'
     | '/api/public/cron/feeds'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
+  ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiPublicCronFeedsRoute: typeof ApiPublicCronFeedsRoute
 }
 
@@ -227,13 +240,6 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -313,6 +319,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProductsIdRouteImport
       parentRoute: typeof AuthenticatedProductsRoute
     }
+    '/api/auth/callback': {
+      id: '/api/auth/callback'
+      path: '/api/auth/callback'
+      fullPath: '/api/auth/callback'
+      preLoaderRoute: typeof ApiAuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/login': {
+      id: '/api/auth/login'
+      path: '/api/auth/login'
+      fullPath: '/api/auth/login'
+      preLoaderRoute: typeof ApiAuthLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/feeds': {
       id: '/api/public/cron/feeds'
       path: '/api/public/cron/feeds'
@@ -368,7 +388,8 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
+  ApiAuthCallbackRoute: ApiAuthCallbackRoute,
+  ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiPublicCronFeedsRoute: ApiPublicCronFeedsRoute,
 }
 export const routeTree = rootRouteImport

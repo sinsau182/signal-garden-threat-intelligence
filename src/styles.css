@@ -94,7 +94,11 @@
   --sidebar-accent-foreground: oklch(0.95 0.005 35);
   --sidebar-border: oklch(0.25 0.006 30);
   --sidebar-ring: oklch(0.64 0.23 28);
-  --grid-glow: radial-gradient(circle at 20% 0%, color-mix(in oklab, var(--primary) 8%, transparent), transparent 50%);
+  --grid-glow: radial-gradient(
+    circle at 20% 0%,
+    color-mix(in oklab, var(--primary) 8%, transparent),
+    transparent 50%
+  );
 }
 
 :root[data-theme="light"] {
@@ -136,18 +140,29 @@
   --sidebar-accent-foreground: oklch(0.2 0.005 30);
   --sidebar-border: oklch(0.84 0.006 35);
   --sidebar-ring: oklch(0.56 0.22 28);
-  --grid-glow: radial-gradient(circle at 20% 0%, color-mix(in oklab, var(--primary) 6%, transparent), transparent 50%);
+  --grid-glow: radial-gradient(
+    circle at 20% 0%,
+    color-mix(in oklab, var(--primary) 6%, transparent),
+    transparent 50%
+  );
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
+  * {
+    border-color: var(--color-border);
+  }
   body {
     background-color: var(--color-background);
     background-image: var(--grid-glow);
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
-  h1, h2, h3 { font-family: var(--font-display); letter-spacing: 0.01em; }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: 0.01em;
+  }
 }
 
 @utility panel {
@@ -166,6 +181,11 @@
   animation: pulse-dot 2s ease-in-out infinite;
 }
 @keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
 }

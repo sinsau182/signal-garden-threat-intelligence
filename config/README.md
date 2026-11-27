@@ -27,15 +27,15 @@ Comma-separated ids forced off regardless of the file — for when an upstream f
 
 ### Fields
 
-| Field | Required | Meaning |
-|---|---|---|
-| `id` | yes | Stable kebab-case key. Used in the DB (`intel_sources.id`, `feed_runs.source_id`), the cron body (`{"sources":["kev"]}`) and `VSOC_FEEDS_DISABLE`. Never rename — add a new entry instead. |
-| `name`, `category`, `data`, `cadence`, `url` | yes | Display fields for the catalog. |
-| `access` | yes | `Free` · `Free key` · `Paid key` · `Membership` |
-| `enabled` | yes | **The admin switch.** |
-| `core` | no | Feeds the correlation engine relies on (KEV, EPSS, NVD, OSV). |
-| `authEnv` | no | Name of the environment variable holding this feed's secret. Secrets never go in this file. If the variable is missing, the feed shows `key required`. |
-| `note` | no | Free text for admins. |
+| Field                                        | Required | Meaning                                                                                                                                                                                    |
+| -------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                                         | yes      | Stable kebab-case key. Used in the DB (`intel_sources.id`, `feed_runs.source_id`), the cron body (`{"sources":["kev"]}`) and `VSOC_FEEDS_DISABLE`. Never rename — add a new entry instead. |
+| `name`, `category`, `data`, `cadence`, `url` | yes      | Display fields for the catalog.                                                                                                                                                            |
+| `access`                                     | yes      | `Free` · `Free key` · `Paid key` · `Membership`                                                                                                                                            |
+| `enabled`                                    | yes      | **The admin switch.**                                                                                                                                                                      |
+| `core`                                       | no       | Feeds the correlation engine relies on (KEV, EPSS, NVD, OSV).                                                                                                                              |
+| `authEnv`                                    | no       | Name of the environment variable holding this feed's secret. Secrets never go in this file. If the variable is missing, the feed shows `key required`.                                     |
+| `note`                                       | no       | Free text for admins.                                                                                                                                                                      |
 
 ### Rules enforced at load (`src/lib/feed-registry.ts`)
 

@@ -3,7 +3,9 @@ import { band, riskScore } from "@/lib/data";
 
 describe("risk score", () => {
   it("max signals reach 100", () => {
-    expect(riskScore({ cvss: 10, epss: 1, kev: true, actor: true, exposure: 1.5, reach: 1 })).toBe(100);
+    expect(riskScore({ cvss: 10, epss: 1, kev: true, actor: true, exposure: 1.5, reach: 1 })).toBe(
+      100,
+    );
   });
   it("KEV boosts score by 1.5x", () => {
     const base = { cvss: 5, epss: 0, actor: false, exposure: 1, reach: 1 };

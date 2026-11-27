@@ -1,26 +1,80 @@
-# Signal Garden Threat Intelligence
+# Signal Garden vSOC
 
-okay listen we have to make our own vsoc with taking most of the inspirations from above destro solutions so can we create a perfect plan step by stap matching or surpasing their product also the thing which are not avl in there pages we can solve on our own and important that friday and any chatbot we dont have to consider now also our threat intel section is heart of all so we should be having a proper list so from where to fetch all the datas and then the real vsoc app should be alive with our perfect and include as much as diagram as possible
+A Product Security Operations Center (vSOC) for tracking threat intelligence,
+vulnerabilities, PSIRT cases, supply-chain risk and compliance across your products.
 
-This project was built with [Lovable](https://lovable.dev).
+**Live app:** https://signal-garden-threat-intelligence.lovable.app
+**Editor:** [Lovable project](https://lovable.dev/projects/453a21d3-a500-40a8-9b36-fa620302ce7c).
+Commits to `main` sync back to Lovable, so keep `main` buildable.
 
-**Live app**: https://signal-garden-threat-intelligence.lovable.app
+## Architecture
 
-## Build with Lovable
+| Part             | Where                                 | What it does                                                                           |
+| ---------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| Web app          | `src/`                                | TanStack Start (React, SSR) UI. Auth-gated routes under `src/routes/_authenticated`.   |
+| Server functions | `src/lib/*.functions.ts`              | All feed calls happen here. Every function requires a signed-in user.                  |
+| Upstream clients | `src/lib/upstream.ts`                 | One place for KEV, EPSS, NVD and OSV URLs, timeouts, types and caching.                |
+| Ingestion        | `src/lib/feeds.server.ts`             | Feed adapters that upsert into the `cves` table, recorded in `feed_runs`.              |
+| Scheduled run    | `src/routes/api/public/cron/feeds.ts` | Cron endpoint protected by `LOVABLE_CRON_SECRET`.                                      |
+| Feed catalog     | `config/threat-feeds.json`            | Master list of feeds with on/off switches. Loaded only via `src/lib/feed-registry.ts`. |
+| Database         | `drizzle/migrations/`                 | Supabase Postgres, reached only by server code.                                        |
+| Sign-in          | `src/lib/auth/`, `infra/keycloak/`    | Keycloak (OIDC) with a server-side session cookie.                                     |
+| Rust API         | `api/`                                | Experimental port of the intel endpoints. See `api/README.md`.                         |
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/453a21d3-a500-40a8-9b36-fa620302ce7c).
+Screens other than Threat Intel and Settings still use seed data from `src/lib/data.ts`.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+## Security model
 
-## Development
+- **Sign-in through Keycloak.** OpenID Connect with PKCE and mandatory multi-factor login,
+  as the design document specifies. Accounts are invite-only and created in Keycloak.
+  See `infra/keycloak/README.md`.
+- **Tokens never reach the browser.** The server completes the login and keeps the session
+  in an encrypted, HttpOnly cookie. It re-checks the user with Keycloak every 15 minutes.
+- **Roles come from Keycloak.** The seven roles from the design document are realm roles.
+  Users without one are turned away. `org-admin` and `platform-admin` control feeds.
+- **Server-only database access.** The browser never talks to the database. Server functions
+  check the session and role, then use the service-role key. The migration removes all
+  direct access for the public `anon` and `authenticated` roles.
+- **Append-only audit log.** Nothing, including server code, can edit or delete entries.
+- **Secrets stay server-side.** `.env` is committed and must hold only public values.
+  A test fails the build if a secret lands there. Put secrets in `.env.local`.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+### Sign-in endpoints
+
+| Endpoint                   | Purpose                                                       |
+| -------------------------- | ------------------------------------------------------------- |
+| `GET /api/auth/login`      | Starts the Keycloak login. Optional `returnTo` relative path. |
+| `GET /api/auth/callback`   | Keycloak returns here. Sets the session cookie and redirects. |
+| `signOut` server fn        | Ends the Keycloak session and clears the cookie.              |
+| `getSessionUser` server fn | Returns the signed-in user and roles, or null.                |
+
+## Local development
+
+Requires [Bun](https://bun.sh) (the only supported package manager) and Node.js 22+.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+(cd infra/keycloak && cp .env.example .env && docker compose up -d)   # sign-in server
+cp .env.example .env.local   # fill in server secrets; keep .env public-only
+bun run dev
 ```
+
+| Command             | Purpose                             |
+| ------------------- | ----------------------------------- |
+| `bun run dev`       | Start the dev server                |
+| `bun run build`     | Production build                    |
+| `bun run typecheck` | TypeScript, no emit                 |
+| `bun run lint`      | ESLint + Prettier                   |
+| `bun run test`      | Vitest unit tests                   |
+| `bun run check`     | Typecheck, lint and tests in one go |
+
+Rust API: `cd api && cargo test && cargo clippy --all-targets`.
+
+## Project rules
+
+See `AGENTS.md`. In short: feed logic lives only in server functions, the feed list is
+config not code, and colours come only from tokens in `src/styles.css`.
+
+## Roadmap
+
+See `roadmap.md`.

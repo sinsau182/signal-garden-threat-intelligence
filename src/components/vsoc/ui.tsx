@@ -2,7 +2,17 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { sevColor, type Sev } from "@/lib/data";
 
-export function PageHeader({ eyebrow, title, desc, right }: { eyebrow: string; title: string; desc?: string; right?: ReactNode }) {
+export function PageHeader({
+  eyebrow,
+  title,
+  desc,
+  right,
+}: {
+  eyebrow: string;
+  title: string;
+  desc?: string;
+  right?: ReactNode;
+}) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
@@ -15,7 +25,17 @@ export function PageHeader({ eyebrow, title, desc, right }: { eyebrow: string; t
   );
 }
 
-export function Panel({ title, action, children, className }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({
+  title,
+  action,
+  children,
+  className,
+}: {
+  title?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={cn("panel p-4", className)}>
       {title && (
@@ -29,8 +49,23 @@ export function Panel({ title, action, children, className }: { title?: string; 
   );
 }
 
-export function Stat({ label, value, hint, tone }: { label: string; value: ReactNode; hint?: string; tone?: "critical" | "intel" | "primary" | "ok" }) {
-  const t = { critical: "text-critical", intel: "text-intel", primary: "text-primary", ok: "text-ok" }[tone ?? "primary"];
+export function Stat({
+  label,
+  value,
+  hint,
+  tone,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  tone?: "critical" | "intel" | "primary" | "ok";
+}) {
+  const t = {
+    critical: "text-critical",
+    intel: "text-intel",
+    primary: "text-primary",
+    ok: "text-ok",
+  }[tone ?? "primary"];
   return (
     <div className="panel p-4">
       <div className="label-caps">{label}</div>
@@ -41,10 +76,25 @@ export function Stat({ label, value, hint, tone }: { label: string; value: React
 }
 
 export function SevBadge({ sev, children }: { sev: Sev; children?: ReactNode }) {
-  return <span className={cn("inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase", sevColor[sev])}>{children ?? sev}</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] uppercase",
+        sevColor[sev],
+      )}
+    >
+      {children ?? sev}
+    </span>
+  );
 }
 
-export function Tag({ children, tone = "muted" }: { children: ReactNode; tone?: "muted" | "intel" | "critical" | "ok" | "primary" }) {
+export function Tag({
+  children,
+  tone = "muted",
+}: {
+  children: ReactNode;
+  tone?: "muted" | "intel" | "critical" | "ok" | "primary";
+}) {
   const t = {
     muted: "border-border text-muted-foreground",
     intel: "border-intel/40 text-intel bg-intel/10",
@@ -52,7 +102,16 @@ export function Tag({ children, tone = "muted" }: { children: ReactNode; tone?: 
     ok: "border-ok/40 text-ok bg-ok/10",
     primary: "border-primary/40 text-primary bg-primary/10",
   }[tone];
-  return <span className={cn("inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px]", t)}>{children}</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px]",
+        t,
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function DataTable({ head, children }: { head: string[]; children: ReactNode }) {
@@ -61,16 +120,34 @@ export function DataTable({ head, children }: { head: string[]; children: ReactN
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b">
-            {head.map((h) => <th key={h} className="label-caps px-2 py-2 text-left font-normal">{h}</th>)}
+            {head.map((h) => (
+              <th key={h} className="label-caps px-2 py-2 text-left font-normal">
+                {h}
+              </th>
+            ))}
           </tr>
         </thead>
-        <tbody className="[&_tr]:border-b [&_tr:last-child]:border-0 [&_td]:px-2 [&_td]:py-2 [&_tr:hover]:bg-muted/40">{children}</tbody>
+        <tbody className="[&_tr]:border-b [&_tr:last-child]:border-0 [&_td]:px-2 [&_td]:py-2 [&_tr:hover]:bg-muted/40">
+          {children}
+        </tbody>
       </table>
     </div>
   );
 }
 
-export function Bar({ value, tone = "primary" }: { value: number; tone?: "primary" | "critical" | "intel" | "ok" }) {
-  const t = { primary: "bg-primary", critical: "bg-critical", intel: "bg-intel", ok: "bg-ok" }[tone];
-  return <div className="h-1.5 w-full rounded bg-muted"><div className={cn("h-1.5 rounded", t)} style={{ width: `${Math.min(100, value)}%` }} /></div>;
+export function Bar({
+  value,
+  tone = "primary",
+}: {
+  value: number;
+  tone?: "primary" | "critical" | "intel" | "ok";
+}) {
+  const t = { primary: "bg-primary", critical: "bg-critical", intel: "bg-intel", ok: "bg-ok" }[
+    tone
+  ];
+  return (
+    <div className="h-1.5 w-full rounded bg-muted">
+      <div className={cn("h-1.5 rounded", t)} style={{ width: `${Math.min(100, value)}%` }} />
+    </div>
+  );
 }

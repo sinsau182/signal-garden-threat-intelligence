@@ -22,11 +22,14 @@ describe("master threat feed registry (config/threat-feeds.json)", () => {
 
   it("rejects duplicate ids", () => {
     const first = feeds[0]!;
-    expect(() => parseFeedRegistry({ version: 1, feeds: [first, { ...first, name: "copy" }] })).toThrow(/duplicate/);
+    expect(() =>
+      parseFeedRegistry({ version: 1, feeds: [first, { ...first, name: "copy" }] }),
+    ).toThrow(/duplicate/);
   });
 
   it("every keyed feed names the env var that holds its secret", () => {
-    for (const f of feeds) if (f.access !== "Free") expect(f.authEnv, `${f.id} needs authEnv`).toBeTruthy();
+    for (const f of feeds)
+      if (f.access !== "Free") expect(f.authEnv, `${f.id} needs authEnv`).toBeTruthy();
   });
 
   it("core feeds ship enabled", () => {
@@ -40,12 +43,20 @@ describe("master threat feed registry (config/threat-feeds.json)", () => {
 
   it("every ingestion adapter has a registry entry", () => {
     const ids = new Set(feeds.map((f) => f.id));
-    for (const id of Object.keys(ADAPTERS)) expect(ids.has(id), `adapter "${id}" is not in config/threat-feeds.json`).toBe(true);
+    for (const id of Object.keys(ADAPTERS))
+      expect(ids.has(id), `adapter "${id}" is not in config/threat-feeds.json`).toBe(true);
   });
 });
 
 describe("resolveFeedStates — admin on/off semantics", () => {
-  const base = { name: "X", category: "c", data: "d", access: "Free" as const, cadence: "1h", url: "https://example.com" };
+  const base = {
+    name: "X",
+    category: "c",
+    data: "d",
+    access: "Free" as const,
+    cadence: "1h",
+    url: "https://example.com",
+  };
   const on = { ...base, id: "on-feed", enabled: true };
   const off = { ...base, id: "off-feed", enabled: false };
 

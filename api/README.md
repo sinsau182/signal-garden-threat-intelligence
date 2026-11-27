@@ -6,33 +6,33 @@ Supabase Postgres database.
 
 ## Status
 
-| Endpoint | Source (TS) | Auth | Done |
-|----------|-------------|------|------|
-| `GET  /health` | — | none | ✅ |
-| `GET  /api/intel/live` | `intel.functions.ts → getLiveIntel` | none | ✅ |
-| `POST /api/intel/osv`  | `intel.functions.ts → queryOsv`   | none | ✅ |
-| `GET  /api/intel/nvd`  | `intel.functions.ts → getNvdRecent` | none | ✅ |
-| `GET  /api/intel/feed-status` | `intel.functions.ts → getFeedStatus` | none | ✅ |
-| JWKS token verification | `auth-middleware.ts` | — | ✅ (not yet applied to a route) |
-| `GET  /api/feed-health` | `vsoc.functions.ts → getFeedHealth` | Bearer | ⬜ needs DB |
-| `GET  /api/workspace`   | `vsoc.functions.ts → getWorkspace`  | Bearer | ⬜ needs DB |
-| `POST /api/feeds/run`   | `vsoc.functions.ts → runFeedsNow`   | admin  | ⬜ needs DB |
-| `POST /api/cron/feeds`  | `routes/api/public/cron/feeds.ts`   | secret | ⬜ needs DB |
+| Endpoint                      | Source (TS)                          | Auth   | Done                              |
+| ----------------------------- | ------------------------------------ | ------ | --------------------------------- |
+| `GET  /health`                | —                                    | none   | ✅                                |
+| `GET  /api/intel/live`        | `intel.functions.ts → getLiveIntel`  | Bearer | ✅                                |
+| `POST /api/intel/osv`         | `intel.functions.ts → queryOsv`      | Bearer | ✅                                |
+| `GET  /api/intel/nvd`         | `intel.functions.ts → getNvdRecent`  | Bearer | ✅                                |
+| `GET  /api/intel/feed-status` | `intel.functions.ts → getFeedStatus` | Bearer | ✅                                |
+| Keycloak token verification   | `src/lib/auth`                       | —      | ✅ applied to all `/api/*` routes |
+| `GET  /api/feed-health`       | `vsoc.functions.ts → getFeedHealth`  | Bearer | ⬜ needs DB                       |
+| `GET  /api/workspace`         | `vsoc.functions.ts → getWorkspace`   | Bearer | ⬜ needs DB                       |
+| `POST /api/feeds/run`         | `vsoc.functions.ts → runFeedsNow`    | admin  | ⬜ needs DB                       |
+| `POST /api/cron/feeds`        | `routes/api/public/cron/feeds.ts`    | secret | ⬜ needs DB                       |
 
 ## Run
 
 ```sh
 cd api
-cargo run
-# PORT defaults to 8787
+OIDC_ISSUER=http://localhost:8180/realms/vsoc cargo run   # listens on 127.0.0.1:8787
+TOKEN=<a Keycloak access token with audience vsoc-api and a vSOC role>
 curl localhost:8787/health
-curl localhost:8787/api/intel/live
+curl -H "authorization: Bearer $TOKEN" localhost:8787/api/intel/live
 curl -X POST localhost:8787/api/intel/osv \
-  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"name":"lodash","version":"4.17.20","ecosystem":"npm"}'
-curl localhost:8787/api/intel/nvd           # set NVD_API_KEY to raise rate limits
-curl localhost:8787/api/intel/feed-status   # live reachability for the feed catalog
 ```
+
+Checks: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`.
 
 ## Feed registry
 
@@ -45,11 +45,13 @@ change. Disabled feeds are reported as `disabled` and are never probed. See
 
 ## Environment
 
-| Var | Needed by | Notes |
-|-----|-----------|-------|
-| `PORT` | server | default `8787` |
-| `VSOC_FEEDS_DISABLE` | `/api/intel/feed-status` | optional; comma-separated registry ids forced off (emergency override, config file stays master) |
-| `NVD_API_KEY` | `/api/intel/nvd` | optional; sent as `apiKey` header to raise NVD rate limits |
-| `SUPABASE_URL` | auth | base URL; JWKS is fetched from `/auth/v1/.well-known/jwks.json` |
-| `SUPABASE_JWT_SECRET` | auth | only for legacy HS256 tokens |
-| `DATABASE_URL` | (future) DB endpoints | Postgres connection string |
+| Var                        | Needed by                | Notes                                                                                            |
+| -------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `PORT`                     | server                   | default `8787`                                                                                   |
+| `VSOC_API_BIND`            | server                   | interface to listen on; default `127.0.0.1`. Set `0.0.0.0` only behind a proxy                   |
+| `VSOC_API_ALLOWED_ORIGINS` | CORS                     | comma-separated allowlist, e.g. `http://localhost:3000`; unset blocks all cross-origin calls     |
+| `VSOC_FEEDS_DISABLE`       | `/api/intel/feed-status` | optional; comma-separated registry ids forced off (emergency override, config file stays master) |
+| `NVD_API_KEY`              | `/api/intel/nvd`         | optional; sent as `apiKey` header to raise NVD rate limits                                       |
+| `OIDC_ISSUER`              | auth                     | Keycloak realm URL; keys come from its discovery document                                        |
+| `OIDC_AUDIENCE`            | auth                     | required token audience; default `vsoc-api`                                                      |
+| `DATABASE_URL`             | (future) DB endpoints    | Postgres connection string                                                                       |

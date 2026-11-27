@@ -14,3 +14,4 @@
 - Seed data lives in `src/lib/data.ts` until Lovable Cloud tables replace it; keep the risk score formula there with tests in `src/test/risk-score.test.ts`.
 - The threat feed catalog is **config, not code**: `config/threat-feeds.json` is the master list and admins switch feeds on/off there (`enabled`). Load it only through `src/lib/feed-registry.ts`; never hard-code a feed list elsewhere (the Rust API embeds the same file). Anything that probes or ingests a feed must honour `resolveFeedStates(...)[i].active`. Tests: `src/test/feed-registry.test.ts`.
 - Colors only via tokens in `src/styles.css` (severity tokens critical/high/medium/low, intel, ok).
+- Sign-in is Keycloak via `src/lib/auth` (server-side session cookie). Never use `supabase.auth` or the generated Supabase auth middleware; protect server functions with `requireAuth` or `requireRole`.

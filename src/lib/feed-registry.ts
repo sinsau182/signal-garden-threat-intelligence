@@ -25,7 +25,10 @@ const feedSchema = z
     /** Feeds the correlation engine relies on; disabling one is allowed but surfaced in the UI. */
     core: z.boolean().optional(),
     /** Name of the env var holding this feed's secret. Never the secret itself. */
-    authEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/, "authEnv must be an UPPER_SNAKE env var name").optional(),
+    authEnv: z
+      .string()
+      .regex(/^[A-Z][A-Z0-9_]*$/, "authEnv must be an UPPER_SNAKE env var name")
+      .optional(),
     note: z.string().optional(),
   })
   .strict();
@@ -40,7 +43,12 @@ export const feedRegistrySchema = z
   .superRefine((reg, ctx) => {
     const seen = new Set<string>();
     reg.feeds.forEach((f, i) => {
-      if (seen.has(f.id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["feeds", i, "id"], message: `duplicate feed id "${f.id}"` });
+      if (seen.has(f.id))
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["feeds", i, "id"],
+          message: `duplicate feed id "${f.id}"`,
+        });
       seen.add(f.id);
     });
   });
@@ -85,10 +93,17 @@ export type FeedState = FeedSource & {
  * The config file wins over defaults; the env override (`VSOC_FEEDS_DISABLE`) can only
  * force feeds *off*, never on, so the file remains the master list.
  */
-export function resolveFeedStates(list: readonly FeedSource[] = feeds, disableEnv?: string | null): FeedState[] {
+export function resolveFeedStates(
+  list: readonly FeedSource[] = feeds,
+  disableEnv?: string | null,
+): FeedState[] {
   const forcedOff = parseDisableList(disableEnv);
   return list.map((s) => {
-    const disabledBy: FeedState["disabledBy"] = !s.enabled ? "config" : forcedOff.has(s.id) ? "env" : null;
+    const disabledBy: FeedState["disabledBy"] = !s.enabled
+      ? "config"
+      : forcedOff.has(s.id)
+        ? "env"
+        : null;
     return { ...s, active: disabledBy === null, disabledBy };
   });
 }

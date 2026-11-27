@@ -18,6 +18,7 @@ use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::auth::AuthUser;
 use crate::AppState;
 
 /// Per-probe timeout, matching the 7s `AbortController` in the TS version.
@@ -66,7 +67,11 @@ pub fn registry() -> &'static [FeedSource] {
             serde_json::from_str(REGISTRY_JSON).expect("config/threat-feeds.json is invalid");
         let mut seen = HashSet::new();
         for f in &reg.feeds {
-            assert!(seen.insert(f.id.clone()), "config/threat-feeds.json: duplicate feed id {}", f.id);
+            assert!(
+                seen.insert(f.id.clone()),
+                "config/threat-feeds.json: duplicate feed id {}",
+                f.id
+            );
         }
         reg.feeds
     })
@@ -76,7 +81,12 @@ pub fn registry() -> &'static [FeedSource] {
 fn env_disabled() -> HashSet<String> {
     std::env::var("VSOC_FEEDS_DISABLE")
         .ok()
-        .map(|v| v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect())
+        .map(|v| {
+            v.split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -97,7 +107,7 @@ async fn maybe<F: Future<Output = Probe>>(run: bool, f: F) -> Option<Probe> {
 }
 
 /// `GET /api/intel/feed-status`
-pub async fn status(State(state): State<AppState>) -> Json<Value> {
+pub async fn status(_user: AuthUser, State(state): State<AppState>) -> Json<Value> {
     let fetched_at = crate::intel::now_iso8601();
     let reg = registry();
     let forced_off = env_disabled();
@@ -144,7 +154,14 @@ pub async fn status(State(state): State<AppState>) -> Json<Value> {
                             .as_deref()
                             .map(|e| std::env::var(e).map(|v| v.is_empty()).unwrap_or(true))
                             .unwrap_or(false);
-                        (if key_missing { "key-required" } else { "planned" }, None)
+                        (
+                            if key_missing {
+                                "key-required"
+                            } else {
+                                "planned"
+                            },
+                            None,
+                        )
                     }
                 }
             };
@@ -187,9 +204,9 @@ async fn probe_head(http: &reqwest::Client, url: &str) -> Probe {
 
 /// The OSV probe posts a tiny real query body, like the TS version.
 async fn probe_osv(http: &reqwest::Client) -> Probe {
-    let req = http
-        .post("https://api.osv.dev/v1/query")
-        .json(&json!({ "package": { "name": "left-pad", "ecosystem": "npm" }, "version": "0.0.1" }));
+    let req = http.post("https://api.osv.dev/v1/query").json(
+        &json!({ "package": { "name": "left-pad", "ecosystem": "npm" }, "version": "0.0.1" }),
+    );
     run_probe(req).await
 }
 

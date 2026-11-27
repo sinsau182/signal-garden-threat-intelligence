@@ -10,6 +10,7 @@ use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
+use crate::auth::AuthUser;
 use crate::AppState;
 
 const KEV_URL: &str =
@@ -87,12 +88,12 @@ struct IntelOk {
 }
 
 /// `GET /api/intel/live`
-pub async fn live(State(state): State<AppState>) -> Json<Value> {
+pub async fn live(_user: AuthUser, State(state): State<AppState>) -> Json<Value> {
     let fetched_at = now_iso8601();
     match build_intel(&state.http, &fetched_at).await {
-        Ok(ok) => Json(serde_json::to_value(ok).unwrap_or_else(|_| {
-            json!({ "ok": false, "fetchedAt": fetched_at, "error": "serialize failed" })
-        })),
+        Ok(ok) => Json(serde_json::to_value(ok).unwrap_or_else(
+            |_| json!({ "ok": false, "fetchedAt": fetched_at, "error": "serialize failed" }),
+        )),
         Err(err) => Json(json!({
             "ok": false,
             "fetchedAt": fetched_at,
@@ -110,10 +111,7 @@ async fn build_intel(http: &reqwest::Client, fetched_at: &str) -> Result<IntelOk
     if !res.status().is_success() {
         return Err(format!("KEV {}", res.status().as_u16()));
     }
-    let catalog: KevCatalog = res
-        .json()
-        .await
-        .map_err(|e| format!("fetch failed: {e}"))?;
+    let catalog: KevCatalog = res.json().await.map_err(|e| format!("fetch failed: {e}"))?;
 
     // Latest 40 additions, newest first (string compare on YYYY-MM-DD).
     let mut latest: Vec<KevItem> = catalog.vulnerabilities.clone();
@@ -146,7 +144,7 @@ async fn build_intel(http: &reqwest::Client, fetched_at: &str) -> Result<IntelOk
         .into_iter()
         .map(|(vendor, count)| VendorCount { vendor, count })
         .collect();
-    top_vendors.sort_by(|a, b| b.count.cmp(&a.count));
+    top_vendors.sort_by_key(|v| std::cmp::Reverse(v.count));
     top_vendors.truncate(8);
 
     let ransomware = catalog

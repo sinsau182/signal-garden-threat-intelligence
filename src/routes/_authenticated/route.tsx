@@ -1,18 +1,16 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
 import { AppShell } from "@/components/vsoc/AppShell";
+import { getSessionUser } from "@/lib/auth/auth.functions";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
-  beforeLoad: async () => {
-    // DEV peek switch: set VITE_DEV_LOGIN=1 in .env to skip the login wall.
-    // Only active in `vite dev`; the Lovable/production build always gates.
-    if (import.meta.env.DEV && import.meta.env.VITE_DEV_LOGIN === "1") {
-      return { user: { id: "dev-local", email: "dev@local" } as never };
-    }
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) throw redirect({ to: "/auth" });
-    return { user: data.user };
+  beforeLoad: async ({ location }) => {
+    // UI guard only. Every server function checks the session again on the server,
+    // so bypassing this check in the browser reaches no data.
+    const user = await getSessionUser();
+    if (!user) throw redirect({ to: "/auth", search: { returnTo: location.href } });
+    if (!user.canUseApp) throw redirect({ to: "/auth", search: { error: "no-role" } });
+    return { user };
   },
   component: () => (
     <AppShell>

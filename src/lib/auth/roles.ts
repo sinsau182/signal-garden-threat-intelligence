@@ -1,0 +1,44 @@
+/**
+ * vSOC roles (design document 2.4). They are Keycloak realm roles: Keycloak is the
+ * source of truth and the app only reads them from the access token.
+ * Client-safe: no secrets, no server imports.
+ */
+export const ROLES = [
+  "vsoc-analyst",
+  "product-security-engineer",
+  "psirt-lead",
+  "compliance-officer",
+  "org-admin",
+  "platform-admin",
+  "supplier",
+] as const;
+
+export type Role = (typeof ROLES)[number];
+
+export type SessionUser = {
+  /** Keycloak user id (`sub`). */
+  id: string;
+  email: string | null;
+  name: string | null;
+  roles: Role[];
+};
+
+const ROLE_SET: ReadonlySet<string> = new Set(ROLES);
+
+/** Keep only roles the app knows about; ignore Keycloak defaults such as `offline_access`. */
+export function knownRoles(raw: readonly unknown[] | undefined): Role[] {
+  return (raw ?? []).filter((r): r is Role => typeof r === "string" && ROLE_SET.has(r));
+}
+
+/** Roles allowed into the internal web app. Suppliers use the Supplier Portal only. */
+const APP_ROLES: readonly Role[] = ROLES.filter((r) => r !== "supplier");
+
+export const hasAnyRole = (user: Pick<SessionUser, "roles">, roles: readonly Role[]) =>
+  user.roles.some((r) => roles.includes(r));
+
+export const canUseApp = (user: Pick<SessionUser, "roles">) => hasAnyRole(user, APP_ROLES);
+
+/** Feed control and organization settings (design document 2.4). */
+export const ADMIN_ROLES: readonly Role[] = ["org-admin", "platform-admin"];
+
+export const isAdmin = (user: Pick<SessionUser, "roles">) => hasAnyRole(user, ADMIN_ROLES);

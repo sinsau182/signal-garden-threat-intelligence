@@ -1,71 +1,100 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAuth, requireRole } from "@/lib/auth/middleware";
+import { ADMIN_ROLES, isAdmin } from "@/lib/auth/roles";
 import { feeds, resolveFeedStates } from "@/lib/feed-registry";
+import type { Database } from "@/integrations/supabase/types";
+
+// Identity comes from Keycloak (see src/lib/auth). Supabase no longer sees end-user
+// tokens, so every query here uses the server-only service-role client and access
+// control is enforced in code by the middleware above each function.
+
+type FeedRun = Database["public"]["Tables"]["feed_runs"]["Row"];
+
+const admin = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 
 /**
  * Feed health for Settings: the master registry (config/threat-feeds.json) joined with the
  * latest run per source. The on/off state comes from the config file, not the DB, so it is
  * correct even before the first ingestion run mirrors it into `intel_sources`.
  */
+function feedSources(adapterIds: ReadonlySet<string>, latest: ReadonlyMap<string, FeedRun>) {
+  const states = resolveFeedStates(feeds, process.env["VSOC_FEEDS_DISABLE"]);
+  return {
+    enabledCount: states.filter((s) => s.active).length,
+    sources: states.map((s) => ({
+      id: s.id,
+      name: s.name,
+      category: s.category,
+      access: s.access,
+      cadence: s.cadence,
+      core: s.core ?? false,
+      enabled: s.active,
+      disabledBy: s.disabledBy,
+      hasAdapter: adapterIds.has(s.id),
+      lastRun: latest.get(s.id) ?? null,
+    })),
+  };
+}
+
 export const getFeedHealth = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabase } = context;
-    const [{ data: runs }, { count: cveCount }, { ADAPTERS }] = await Promise.all([
-      supabase.from("feed_runs").select("*").order("started_at", { ascending: false }).limit(100),
-      supabase.from("cves").select("id", { count: "exact", head: true }),
-      import("@/lib/feeds.server"),
-    ]);
-    const latest = new Map<string, NonNullable<typeof runs>[number]>();
+  .middleware([requireAuth])
+  .handler(async () => {
+    const db = await admin();
+    const [{ data: runs, error: runsError }, { count: cveCount }, { ADAPTERS }] = await Promise.all(
+      [
+        db.from("feed_runs").select("*").order("started_at", { ascending: false }).limit(100),
+        db.from("cves").select("id", { count: "exact", head: true }),
+        import("@/lib/feeds.server"),
+      ],
+    );
+    if (runsError) throw new Error(`Could not load feed runs: ${runsError.message}`);
+    const latest = new Map<string, FeedRun>();
     for (const r of runs ?? []) if (!latest.has(r.source_id)) latest.set(r.source_id, r);
-    const states = resolveFeedStates(feeds, process.env["VSOC_FEEDS_DISABLE"]);
     return {
-      cveCount: cveCount ?? 0,
-      enabledCount: states.filter((s) => s.active).length,
-      sources: states.map((s) => ({
-        id: s.id,
-        name: s.name,
-        category: s.category,
-        access: s.access,
-        cadence: s.cadence,
-        core: s.core ?? false,
-        enabled: s.active,
-        disabledBy: s.disabledBy,
-        hasAdapter: s.id in ADAPTERS,
-        lastRun: latest.get(s.id) ?? null,
-      })),
+      devPreview: false,
+      cveCount: (cveCount ?? 0) as number | null,
+      ...feedSources(new Set(Object.keys(ADAPTERS)), latest),
       runs: (runs ?? []).slice(0, 30),
     };
   });
 
-/** Admin-only: run every feed that is switched on in the master registry, now. */
+/** Organization or platform admins only: run every feed that is switched on in the master registry, now. */
 export const runFeedsNow = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireRole(ADMIN_ROLES)])
   .handler(async ({ context }) => {
-    const { data: isAdmin } = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (!isAdmin) throw new Error("Only admins can run feeds");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = await admin();
     const { runFeeds } = await import("@/lib/feeds.server");
-    const results = await runFeeds(supabaseAdmin);
-    await context.supabase.from("audit_log").insert({ actor: context.userId, action: "feed.run", entity: "intel_sources", diff: { results } });
+    const results = await runFeeds(db);
+    const { error: auditError } = await db.from("audit_log").insert({
+      actor: context.user.id,
+      action: "feed.run",
+      entity: "intel_sources",
+      diff: { results },
+    });
+    if (auditError) console.error(`[audit] could not record feed.run: ${auditError.message}`);
     return { results };
   });
 
-/** Members, roles and recent audit entries. */
+/** People who have signed in, their Keycloak roles, and recent audit entries. */
 export const getWorkspace = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireAuth])
   .handler(async ({ context }) => {
-    const { supabase, userId } = context;
-    const [{ data: profiles }, { data: roles }, { data: audit }] = await Promise.all([
-      supabase.from("profiles").select("id, display_name, created_at"),
-      supabase.from("user_roles").select("user_id, role"),
-      supabase.from("audit_log").select("*").order("at", { ascending: false }).limit(20),
+    const db = await admin();
+    const { listAppUsers } = await import("@/lib/app-users.server");
+    const [members, { data: audit, error: auditError }] = await Promise.all([
+      listAppUsers(db),
+      db.from("audit_log").select("*").order("at", { ascending: false }).limit(20),
     ]);
-    const myRoles = (roles ?? []).filter((r) => r.user_id === userId).map((r) => r.role);
+    if (auditError) throw new Error(`Could not load audit log: ${auditError.message}`);
     return {
-      me: userId,
-      isAdmin: myRoles.includes("admin"),
-      members: (profiles ?? []).map((p) => ({ ...p, roles: (roles ?? []).filter((r) => r.user_id === p.id).map((r) => r.role) })),
+      me: context.user.id,
+      isAdmin: isAdmin(context.user),
+      members: members.map((m) => ({
+        id: m.id,
+        display_name: m.display_name ?? m.email,
+        created_at: m.last_login_at,
+        roles: m.roles,
+      })),
       audit: audit ?? [],
     };
   });

@@ -6,6 +6,7 @@
 use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 
+use crate::auth::AuthUser;
 use crate::AppState;
 
 const OSV_URL: &str = "https://api.osv.dev/v1/query";
@@ -67,16 +68,17 @@ fn clamp(s: &str, max: usize) -> String {
 }
 
 /// `POST /api/intel/osv`
-pub async fn query(State(state): State<AppState>, Json(input): Json<OsvInput>) -> Json<OsvResult> {
+pub async fn query(
+    _user: AuthUser,
+    State(state): State<AppState>,
+    Json(input): Json<OsvInput>,
+) -> Json<OsvResult> {
     let name = clamp(&input.name, 200);
     let version = clamp(&input.version, 50);
     let ecosystem = clamp(&input.ecosystem, 30);
 
     let body = OsvQuery {
-        package: OsvPackage {
-            name,
-            ecosystem,
-        },
+        package: OsvPackage { name, ecosystem },
         version,
     };
 
