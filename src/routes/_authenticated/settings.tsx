@@ -47,9 +47,11 @@ function SettingsPage() {
           ? `${x.source} skipped (off)`
           : x.skipped === "no-adapter"
             ? `${x.source} no adapter`
-            : x.ok
-              ? `${x.source} +${x.itemsNew ?? 0} new / ${x.itemsIn ?? 0} in`
-              : `${x.source} error: ${x.error ?? "failed"}`,
+            : x.skipped === "not-due"
+              ? `${x.source} not due`
+              : x.ok
+                ? `${x.source} +${x.itemsNew ?? 0} new / ${x.itemsIn ?? 0} in`
+                : `${x.source} error: ${x.error ?? "failed"}`,
       );
       setMsg(
         parts.length
@@ -59,6 +61,8 @@ function SettingsPage() {
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["feed-health"] }),
         qc.invalidateQueries({ queryKey: ["workspace"] }),
+        qc.invalidateQueries({ queryKey: ["findings"] }),
+        qc.invalidateQueries({ queryKey: ["cve-catalog"] }),
       ]);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Sync failed");

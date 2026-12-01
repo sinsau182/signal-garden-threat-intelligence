@@ -10,7 +10,10 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
-import { band, findings, products, riskScore } from "@/lib/data";
+import { band, products, riskScore } from "@/lib/data";
+import { useFindings } from "@/hooks/use-findings";
+import { IntelStatus } from "@/components/vsoc/IntelStatus";
+import { CveCatalog } from "@/components/vsoc/CveCatalog";
 import { DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
@@ -37,6 +40,7 @@ export const Route = createFileRoute("/_authenticated/vulnerabilities")({
 const lifecycle = ["Open", "Triage", "In remediation", "Not affected (VEX)", "Fixed"];
 
 function Vulns() {
+  const { findings } = useFindings();
   const [kevOnly, setKevOnly] = useState(false);
   const [sel, setSel] = useState<string | null>("CVE-2021-44228p-ivi-700");
   const rows = useMemo(
@@ -45,7 +49,7 @@ function Vulns() {
         .map((f) => ({ ...f, score: riskScore(f) }))
         .filter((f) => !kevOnly || f.kev)
         .sort((a, b) => b.score - a.score),
-    [kevOnly],
+    [findings, kevOnly],
   );
   const selected = rows.find((r) => r.cve + r.product === sel) ?? rows[0];
   const byFix = Object.values(
@@ -67,9 +71,12 @@ function Vulns() {
         title="Vulnerabilities"
         desc="Each finding is a component × CVE × release, scored by our explainable risk engine."
         right={
-          <label className="flex items-center gap-2 text-sm">
-            <Switch checked={kevOnly} onCheckedChange={setKevOnly} /> Known exploited only
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <IntelStatus />
+            <label className="flex items-center gap-2 text-sm">
+              <Switch checked={kevOnly} onCheckedChange={setKevOnly} /> Known exploited only
+            </label>
+          </div>
         }
       />
       <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-5">
@@ -87,6 +94,7 @@ function Vulns() {
           <TabsTrigger value="cve">By CVE</TabsTrigger>
           <TabsTrigger value="fix">By fix (remediation)</TabsTrigger>
           <TabsTrigger value="matrix">EPSS × CVSS</TabsTrigger>
+          <TabsTrigger value="catalog">CVE catalog</TabsTrigger>
         </TabsList>
         <TabsContent value="cve" className="mt-4 grid gap-4 lg:grid-cols-3">
           <Panel className="lg:col-span-2" title={`${rows.length} findings`}>
@@ -165,6 +173,9 @@ function Vulns() {
               ))}
             </DataTable>
           </Panel>
+        </TabsContent>
+        <TabsContent value="catalog" className="mt-4">
+          <CveCatalog />
         </TabsContent>
         <TabsContent value="matrix" className="mt-4">
           <Panel title="Exploit likelihood vs severity · bubble = risk score">

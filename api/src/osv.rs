@@ -7,6 +7,7 @@ use axum::{extract::State, Json};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AuthUser;
+use crate::feed_status::{is_feed_active, switched_off};
 use crate::AppState;
 
 const OSV_URL: &str = "https://api.osv.dev/v1/query";
@@ -73,6 +74,13 @@ pub async fn query(
     State(state): State<AppState>,
     Json(input): Json<OsvInput>,
 ) -> Json<OsvResult> {
+    if !is_feed_active("osv") {
+        return Json(OsvResult {
+            vulns: vec![],
+            error: Some(switched_off("OSV.dev")),
+        });
+    }
+
     let name = clamp(&input.name, 200);
     let version = clamp(&input.version, 50);
     let ecosystem = clamp(&input.ecosystem, 30);

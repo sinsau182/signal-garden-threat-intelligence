@@ -91,24 +91,72 @@ export async function fetchEpss(cves: readonly string[]): Promise<EpssScore[]> {
 
 type NvdCvss = { cvssData: { baseScore: number; baseSeverity: string } };
 
-export type NvdResponse = {
-  totalResults: number;
-  vulnerabilities: {
-    cve: {
-      id: string;
-      published: string;
-      descriptions: { lang: string; value: string }[];
-      metrics?: { cvssMetricV31?: NvdCvss[]; cvssMetricV30?: NvdCvss[] };
-    };
-  }[];
+export type NvdCve = {
+  id: string;
+  published: string;
+  vulnStatus?: string;
+  descriptions: { lang: string; value: string }[];
+  metrics?: { cvssMetricV31?: NvdCvss[]; cvssMetricV30?: NvdCvss[]; cvssMetricV40?: NvdCvss[] };
+  weaknesses?: { description: { lang: string; value: string }[] }[];
 };
 
-export function fetchNvdRecent(apiKey: string | undefined, pageSize = 20): Promise<NvdResponse> {
+export type NvdResponse = { totalResults: number; vulnerabilities: { cve: NvdCve }[] };
+
+/** CVSS v3.1, else v3.0, else v4.0. Null while a CVE awaits scoring. */
+export function nvdCvss(cve: NvdCve): { score: number; severity: string } | null {
+  const m =
+    cve.metrics?.cvssMetricV31?.[0] ??
+    cve.metrics?.cvssMetricV30?.[0] ??
+    cve.metrics?.cvssMetricV40?.[0];
+  return m ? { score: m.cvssData.baseScore, severity: m.cvssData.baseSeverity } : null;
+}
+
+export function nvdSummary(cve: NvdCve): string {
+  return cve.descriptions.find((d) => d.lang === "en")?.value ?? cve.descriptions[0]?.value ?? "";
+}
+
+/** First real CWE id; NVD also uses placeholders such as `NVD-CWE-noinfo`. */
+export function nvdCwe(cve: NvdCve): string | null {
+  for (const w of cve.weaknesses ?? [])
+    for (const d of w.description) if (d.value.startsWith("CWE-")) return d.value;
+  return null;
+}
+
+/** NVD rejects date ranges longer than 120 days. */
+export const NVD_MAX_RANGE_DAYS = 120;
+export const NVD_RECENT_DAYS = 7;
+const DAY_MS = 86_400_000;
+
+/** Query string for a date window; `kind` is the NVD parameter prefix. */
+export function nvdWindow(kind: "pub" | "lastMod", start: Date, end: Date): string {
+  return `${kind}StartDate=${start.toISOString()}&${kind}EndDate=${end.toISOString()}`;
+}
+
+/** One raw NVD query. `params` is a query string without the leading `?`. */
+export function fetchNvd(
+  apiKey: string | undefined,
+  params: string,
+  timeoutMs = 30_000,
+): Promise<NvdResponse> {
   const headers: Record<string, string> = {};
   if (apiKey) headers["apiKey"] = apiKey;
-  return fetchJson<NvdResponse>("NVD", `${UPSTREAM.nvd}?resultsPerPage=${pageSize}&startIndex=0`, {
-    headers,
-  });
+  return fetchJson<NvdResponse>("NVD", `${UPSTREAM.nvd}?${params}`, { headers }, timeoutMs);
+}
+
+/**
+ * The most recently published CVEs. NVD has no sort option and returns oldest first, so
+ * this reads the size of a recent window and then fetches its last page.
+ */
+export async function fetchNvdRecent(
+  apiKey: string | undefined,
+  pageSize = 20,
+  now = new Date(),
+): Promise<NvdResponse> {
+  const window = nvdWindow("pub", new Date(now.getTime() - NVD_RECENT_DAYS * DAY_MS), now);
+  const { totalResults } = await fetchNvd(apiKey, `${window}&resultsPerPage=1`);
+  if (totalResults === 0) return { totalResults, vulnerabilities: [] };
+  const startIndex = Math.max(0, totalResults - pageSize);
+  return fetchNvd(apiKey, `${window}&resultsPerPage=${pageSize}&startIndex=${startIndex}`);
 }
 
 // ---------------------------------------------------------------- OSV

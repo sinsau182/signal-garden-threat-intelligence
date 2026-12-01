@@ -67,6 +67,22 @@ export const feedRegistry: FeedRegistry = parseFeedRegistry(raw);
 /** All feeds, in file order. */
 export const feeds: readonly FeedSource[] = feedRegistry.feeds;
 
+/** Whether one feed is on right now. Anything that contacts a feed must check this first. */
+export function isFeedActive(id: string, disableEnv?: string | null): boolean {
+  return resolveFeedStates(feeds, disableEnv).some((s) => s.id === id && s.active);
+}
+
+/**
+ * Registry cadence ("15m", "6h", "weekly") in milliseconds.
+ * Null for feeds that are not scheduled, such as "on demand".
+ */
+export function cadenceMs(cadence: string): number | null {
+  if (cadence === "weekly") return 7 * 86_400_000;
+  const m = /^(\d+)([mhd])$/.exec(cadence);
+  if (!m) return null;
+  return Number(m[1]) * { m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2] as "m" | "h" | "d"];
+}
+
 export function getFeed(id: string): FeedSource | undefined {
   return feeds.find((f) => f.id === id);
 }

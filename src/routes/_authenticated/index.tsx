@@ -12,16 +12,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import {
-  band,
-  cases,
-  craReadiness,
-  findings,
-  products,
-  riskScore,
-  riskTrend,
-  suppliers,
-} from "@/lib/data";
+import { band, cases, craReadiness, products, riskScore, riskTrend, suppliers } from "@/lib/data";
+import { useFindings } from "@/hooks/use-findings";
+import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { Bar, DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/")({
@@ -48,6 +41,7 @@ const tip = {
 };
 
 function Home() {
+  const { findings } = useFindings();
   const ranked = [...findings]
     .map((f) => ({ ...f, score: riskScore(f) }))
     .sort((a, b) => b.score - a.score);
@@ -58,6 +52,7 @@ function Home() {
         eyebrow="Command view"
         title="Product Security Operations Center"
         desc="Everything below is ranked by the threat-intel risk engine."
+        right={<IntelStatus />}
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat

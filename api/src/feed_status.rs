@@ -90,6 +90,19 @@ fn env_disabled() -> HashSet<String> {
         .unwrap_or_default()
 }
 
+/// Whether a feed is on right now. Handlers must check this before contacting a feed.
+pub fn is_feed_active(id: &str) -> bool {
+    let forced_off = env_disabled();
+    registry()
+        .iter()
+        .any(|s| s.id == id && s.enabled && !forced_off.contains(&s.id))
+}
+
+/// Error text for a switched-off feed (same wording as the TS server functions).
+pub fn switched_off(name: &str) -> String {
+    format!("{name} is switched off in the feed registry")
+}
+
 /// Result of a live reachability probe.
 #[derive(Clone, Copy)]
 struct Probe {
@@ -218,5 +231,17 @@ async fn run_probe(req: reqwest::RequestBuilder) -> Probe {
     Probe {
         ok,
         ms: started.elapsed().as_millis(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_feed_active;
+
+    #[test]
+    fn unknown_and_config_disabled_feeds_are_inactive() {
+        assert!(is_feed_active("kev"));
+        assert!(!is_feed_active("ghsa"));
+        assert!(!is_feed_active("no-such-feed"));
     }
 }

@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { findings, riskScore } from "@/lib/data";
+import { riskScore } from "@/lib/data";
+import type { LiveFinding } from "@/lib/findings";
+import { useFindings } from "@/hooks/use-findings";
+import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { PageHeader, Panel, Tag } from "@/components/vsoc/ui";
 import { Button } from "@/components/ui/button";
 
@@ -19,16 +22,30 @@ export const Route = createFileRoute("/_authenticated/reports")({
   component: Reports,
 });
 
-function exportCsv() {
+function exportCsv(findings: readonly LiveFinding[]) {
   const rows = [
-    ["cve", "component", "version", "product", "risk_score", "kev", "status"],
+    [
+      "cve",
+      "component",
+      "version",
+      "product",
+      "risk_score",
+      "cvss",
+      "epss",
+      "kev",
+      "score_source",
+      "status",
+    ],
     ...findings.map((f) => [
       f.cve,
       f.component,
       f.version,
       f.product,
       String(riskScore(f)),
+      String(f.cvss),
+      String(f.epss),
       String(f.kev),
+      f.live ? "live" : "seed",
       f.status,
     ]),
   ];
@@ -47,9 +64,10 @@ const reports = [
 ];
 
 function Reports() {
+  const { findings, isLoading } = useFindings();
   return (
     <>
-      <PageHeader eyebrow="Output" title="Reports" />
+      <PageHeader eyebrow="Output" title="Reports" right={<IntelStatus />} />
       <div className="grid gap-4 md:grid-cols-2">
         {reports.map(([t, d, s], i) => (
           <Panel key={t}>
@@ -59,9 +77,10 @@ function Reports() {
               <Tag tone="intel">{s}</Tag>
               <Button
                 size="sm"
+                disabled={i === 1 && isLoading}
                 onClick={() =>
                   i === 1
-                    ? exportCsv()
+                    ? exportCsv(findings)
                     : toast.info("Scheduled export will be available once accounts are set up")
                 }
               >

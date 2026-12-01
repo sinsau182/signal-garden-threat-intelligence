@@ -21,7 +21,29 @@ Commits to `main` sync back to Lovable, so keep `main` buildable.
 | Sign-in          | `src/lib/auth/`, `infra/keycloak/`    | Keycloak (OIDC) with a server-side session cookie.                                     |
 | Rust API         | `api/`                                | Experimental port of the intel endpoints. See `api/README.md`.                         |
 
-Screens other than Threat Intel and Settings still use seed data from `src/lib/data.ts`.
+Finding scores (CVSS, EPSS, KEV) on the dashboard, vulnerabilities, product and report pages
+come from the ingested `cves` table, overlaid on a seed inventory by `src/lib/findings.ts`. The
+inventory itself (products, components, suppliers, PSIRT cases, actors) is still seed data in
+`src/lib/data.ts` until SBOM upload exists.
+
+### Feed ingestion
+
+KEV, NVD and EPSS are ingested into `cves`. OSV is an on-demand lookup. Other registry feeds are
+catalog entries without an adapter. A scheduler should call the cron endpoint every 5-15 minutes:
+
+```sh
+curl -X POST "$APP_BASE_URL/api/public/cron/feeds" \
+  -H "authorization: Bearer $LOVABLE_CRON_SECRET" \
+  -H 'content-type: application/json' -d '{"due":true}'
+```
+
+| Body                  | Effect                                           |
+| --------------------- | ------------------------------------------------ |
+| none                  | Run every enabled feed that has an adapter, now  |
+| `{"sources":["kev"]}` | Run only these feeds                             |
+| `{"due":true}`        | Run only feeds whose registry cadence has passed |
+
+Where there is no hosted cron, `bun run feeds:schedule` does this in a loop (`--once` for one tick).
 
 ## Security model
 

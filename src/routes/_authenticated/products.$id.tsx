@@ -1,5 +1,7 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { band, findings, products, riskScore } from "@/lib/data";
+import { band, products, riskScore } from "@/lib/data";
+import { useFindings } from "@/hooks/use-findings";
+import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/products/$id")({
@@ -30,6 +32,7 @@ const releases = [
 
 function Product() {
   const p = Route.useLoaderData();
+  const { findings } = useFindings();
   const fs = findings
     .filter((f) => f.product === p.id)
     .map((f) => ({ ...f, score: riskScore(f) }))
@@ -39,7 +42,11 @@ function Product() {
       <Link to="/products" className="text-xs text-muted-foreground hover:text-primary">
         ← Products
       </Link>
-      <PageHeader eyebrow={`${p.type} · firmware ${p.firmware}`} title={p.name} />
+      <PageHeader
+        eyebrow={`${p.type} · firmware ${p.firmware}`}
+        title={p.name}
+        right={<IntelStatus />}
+      />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Risk" value={p.risk} tone={p.risk > 75 ? "critical" : "primary"} />
         <Stat label="Components" value={p.components} tone="intel" />

@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::auth::AuthUser;
+use crate::feed_status::{is_feed_active, switched_off};
 use crate::AppState;
 
 const KEV_URL: &str =
@@ -90,6 +91,13 @@ struct IntelOk {
 /// `GET /api/intel/live`
 pub async fn live(_user: AuthUser, State(state): State<AppState>) -> Json<Value> {
     let fetched_at = now_iso8601();
+    if !is_feed_active("kev") {
+        return Json(json!({
+            "ok": false,
+            "fetchedAt": fetched_at,
+            "error": switched_off("CISA KEV"),
+        }));
+    }
     match build_intel(&state.http, &fetched_at).await {
         Ok(ok) => Json(serde_json::to_value(ok).unwrap_or_else(
             |_| json!({ "ok": false, "fetchedAt": fetched_at, "error": "serialize failed" }),
@@ -119,7 +127,7 @@ async fn build_intel(http: &reqwest::Client, fetched_at: &str) -> Result<IntelOk
     latest.truncate(40);
 
     // EPSS enrichment is optional — any failure leaves scores unset.
-    let epss_ok = enrich_epss(http, &mut latest).await;
+    let epss_ok = is_feed_active("epss") && enrich_epss(http, &mut latest).await;
 
     // Aggregates over the whole catalog.
     let mut by_month: HashMap<String, u64> = HashMap::new();
@@ -206,7 +214,11 @@ pub(crate) fn now_iso8601() -> String {
     let dur = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
-    let millis = dur.as_millis();
+    iso8601_from_millis(dur.as_millis() as u64)
+}
+
+/// Format Unix milliseconds as an ISO-8601 UTC timestamp.
+pub(crate) fn iso8601_from_millis(millis: u64) -> String {
     let secs = (millis / 1000) as i64;
     let ms = (millis % 1000) as u32;
 

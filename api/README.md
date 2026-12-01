@@ -45,13 +45,13 @@ change. Disabled feeds are reported as `disabled` and are never probed. See
 
 ## Environment
 
-| Var                        | Needed by                | Notes                                                                                            |
-| -------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------ |
-| `PORT`                     | server                   | default `8787`                                                                                   |
-| `VSOC_API_BIND`            | server                   | interface to listen on; default `127.0.0.1`. Set `0.0.0.0` only behind a proxy                   |
-| `VSOC_API_ALLOWED_ORIGINS` | CORS                     | comma-separated allowlist, e.g. `http://localhost:3000`; unset blocks all cross-origin calls     |
-| `VSOC_FEEDS_DISABLE`       | `/api/intel/feed-status` | optional; comma-separated registry ids forced off (emergency override, config file stays master) |
-| `NVD_API_KEY`              | `/api/intel/nvd`         | optional; sent as `apiKey` header to raise NVD rate limits                                       |
-| `OIDC_ISSUER`              | auth                     | Keycloak realm URL; keys come from its discovery document                                        |
-| `OIDC_AUDIENCE`            | auth                     | required token audience; default `vsoc-api`                                                      |
-| `DATABASE_URL`             | (future) DB endpoints    | Postgres connection string                                                                       |
+| Var                        | Needed by             | Notes                                                                                            |
+| -------------------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
+| `PORT`                     | server                | default `8787`                                                                                   |
+| `VSOC_API_BIND`            | server                | interface to listen on; default `127.0.0.1`. Set `0.0.0.0` only behind a proxy                   |
+| `VSOC_API_ALLOWED_ORIGINS` | CORS                  | comma-separated allowlist, e.g. `http://localhost:3000`; unset blocks all cross-origin calls     |
+| `VSOC_FEEDS_DISABLE`       | all `/api/intel/*`    | optional; comma-separated registry ids forced off (emergency override, config file stays master) |
+| `NVD_API_KEY`              | `/api/intel/nvd`      | optional; sent as `apiKey` header to raise NVD rate limits                                       |
+| `OIDC_ISSUER`              | auth                  | Keycloak realm URL; keys come from its discovery document                                        |
+| `OIDC_AUDIENCE`            | auth                  | required token audience; default `vsoc-api`                                                      |
+| `DATABASE_URL`             | (future) DB endpoints | Postgres connection string                                                                       |

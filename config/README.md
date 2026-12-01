@@ -15,7 +15,7 @@ The single list of every threat-intel feed the vSOC knows about. It drives:
 2. Commit and push. Lovable/your deploy picks it up; the Rust API needs a rebuild (`cargo build`) because the file is embedded.
 3. Settings › Feed health shows **off** for the feed, and the next ingestion run writes that state into `intel_sources.enabled`.
 
-A disabled feed is **not** probed, **not** synced, and shows as `disabled` (never `unreachable`). Data it ingested earlier is kept.
+A disabled feed is **not** probed, **not** synced, **not** read live, and shows as `disabled` (never `unreachable`). Data it ingested earlier is kept.
 
 ### Emergency override (ops)
 

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { feeds, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
+import { feeds, isFeedActive, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 import {
   UPSTREAM,
   cached,
@@ -9,6 +9,9 @@ import {
   fetchKevCatalog,
   fetchNvdRecent,
   fetchWithTimeout,
+  nvdCvss,
+  nvdSummary,
+  NVD_RECENT_DAYS,
   queryOsvPackage,
   type KevItem as UpstreamKevItem,
   type OsvVuln,
@@ -20,13 +23,22 @@ import {
 
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : "fetch failed");
 
+// Admin switches apply to live reads too, not only to ingestion. Checked per request,
+// outside the cache, so a switched-off feed is neither fetched nor served from cache.
+const active = (id: string) => isFeedActive(id, process.env["VSOC_FEEDS_DISABLE"]);
+const switchedOff = (name: string) => `${name} is switched off in the feed registry`;
+
 // ---------------------------------------------------------------- KEV + EPSS
 
 export type KevItem = UpstreamKevItem & { epss?: number; percentile?: number };
 
 const LATEST_KEV_COUNT = 40;
 
-const loadLiveIntel = cached(10 * 60_000, async () => {
+const loadLiveIntel = (withEpss: boolean) => (withEpss ? loadKevWithEpss() : loadKevOnly());
+const loadKevWithEpss = cached(10 * 60_000, () => buildLiveIntel(true));
+const loadKevOnly = cached(10 * 60_000, () => buildLiveIntel(false));
+
+async function buildLiveIntel(withEpss: boolean) {
   const catalog = await fetchKevCatalog();
   const latest: KevItem[] = [...catalog.vulnerabilities]
     .sort((a, b) => b.dateAdded.localeCompare(a.dateAdded))
@@ -34,18 +46,20 @@ const loadLiveIntel = cached(10 * 60_000, async () => {
     .map((v) => ({ ...v }));
 
   let epssOk = false;
-  try {
-    const scores = new Map((await fetchEpss(latest.map((v) => v.cveID))).map((s) => [s.cve, s]));
-    for (const v of latest) {
-      const s = scores.get(v.cveID);
-      if (s) {
-        v.epss = s.epss;
-        v.percentile = s.percentile;
+  if (withEpss) {
+    try {
+      const scores = new Map((await fetchEpss(latest.map((v) => v.cveID))).map((s) => [s.cve, s]));
+      for (const v of latest) {
+        const s = scores.get(v.cveID);
+        if (s) {
+          v.epss = s.epss;
+          v.percentile = s.percentile;
+        }
       }
+      epssOk = true;
+    } catch {
+      // EPSS enrichment is optional; the page shows KEV without it.
     }
-    epssOk = true;
-  } catch {
-    // EPSS enrichment is optional; the page shows KEV without it.
   }
 
   const byMonth = new Map<string, number>();
@@ -72,15 +86,16 @@ const loadLiveIntel = cached(10 * 60_000, async () => {
       .map(([vendor, count]) => ({ vendor, count })),
     epssOk,
   };
-});
+}
 
 /** Live: CISA KEV (latest additions) enriched with FIRST EPSS. */
 export const getLiveIntel = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async () => {
     const fetchedAt = new Date().toISOString();
+    if (!active("kev")) return { ok: false as const, fetchedAt, error: switchedOff("CISA KEV") };
     try {
-      return { ok: true as const, fetchedAt, ...(await loadLiveIntel()) };
+      return { ok: true as const, fetchedAt, ...(await loadLiveIntel(active("epss"))) };
     } catch (err) {
       return { ok: false as const, fetchedAt, error: errorMessage(err) };
     }
@@ -102,18 +117,23 @@ const loadNvdRecent = cached(10 * 60_000, async () => {
   const key = process.env["NVD_API_KEY"];
   const json = await fetchNvdRecent(key, NVD_PAGE_SIZE);
   const items: NvdItem[] = json.vulnerabilities.map(({ cve }) => {
-    const metric = cve.metrics?.cvssMetricV31?.[0] ?? cve.metrics?.cvssMetricV30?.[0];
+    const metric = nvdCvss(cve);
     return {
       id: cve.id,
       published: cve.published,
-      summary:
-        cve.descriptions.find((d) => d.lang === "en")?.value ?? cve.descriptions[0]?.value ?? "",
-      cvss: metric ? metric.cvssData.baseScore : null,
-      severity: metric ? metric.cvssData.baseSeverity : null,
+      summary: nvdSummary(cve),
+      cvss: metric?.score ?? null,
+      severity: metric?.severity ?? null,
     };
   });
   items.sort((a, b) => b.published.localeCompare(a.published));
-  return { total: json.totalResults, items: items.slice(0, NVD_PAGE_SIZE), keyed: Boolean(key) };
+  return {
+    /** CVEs published in the last `windowDays` days. */
+    total: json.totalResults,
+    windowDays: NVD_RECENT_DAYS,
+    items: items.slice(0, NVD_PAGE_SIZE),
+    keyed: Boolean(key),
+  };
 });
 
 /** Live: NVD API 2.0, most recently published CVEs. Set NVD_API_KEY to raise rate limits. */
@@ -121,6 +141,7 @@ export const getNvdRecent = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async () => {
     const fetchedAt = new Date().toISOString();
+    if (!active("nvd")) return { ok: false as const, fetchedAt, error: switchedOff("NVD") };
     try {
       return { ok: true as const, fetchedAt, ...(await loadNvdRecent()) };
     } catch (err) {
@@ -213,6 +234,7 @@ export const queryOsv = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input: z.input<typeof osvInput>) => osvInput.parse(input))
   .handler(async ({ data }): Promise<{ vulns: OsvVuln[]; error: string | null }> => {
+    if (!active("osv")) return { vulns: [], error: switchedOff("OSV.dev") };
     try {
       const vulns = await queryOsvPackage(data);
       return {

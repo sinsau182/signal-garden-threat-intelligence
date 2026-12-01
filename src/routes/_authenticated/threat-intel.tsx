@@ -20,8 +20,9 @@ import {
   queryOsv,
   OSV_ECOSYSTEMS,
 } from "@/lib/intel.functions";
-import { actors, findings, products, tactics } from "@/lib/data";
+import { actors, findings as inventory, products, tactics } from "@/lib/data";
 import { feeds } from "@/lib/feed-registry";
+import { useFindings } from "@/hooks/use-findings";
 import { DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -71,7 +72,8 @@ function ThreatIntel() {
   const { data, isLoading } = useQuery(liveQuery);
   const nvd = useQuery(nvdQuery);
   const feedStatus = useQuery(feedStatusQuery);
-  const ourCves = new Set(findings.map((f) => f.cve));
+  const { findings } = useFindings();
+  const ourCves = new Set(inventory.map((f) => f.cve));
   return (
     <>
       <PageHeader
@@ -225,7 +227,8 @@ function ThreatIntel() {
             action={
               nvd.data?.ok ? (
                 <span className="text-xs text-muted-foreground">
-                  {nvd.data.total.toLocaleString()} total · {nvd.data.keyed ? "keyed" : "keyless"}
+                  {nvd.data.total.toLocaleString()} in the last {nvd.data.windowDays} days ·{" "}
+                  {nvd.data.keyed ? "keyed" : "keyless"}
                 </span>
               ) : null
             }
@@ -459,6 +462,7 @@ function Pipeline() {
 }
 
 function ThreatGraph() {
+  const findings = inventory;
   const linked = actors.filter((a) => a.cves.length);
   const cves = [...new Set(linked.flatMap((a) => a.cves))];
   const comps = [...new Set(findings.filter((f) => cves.includes(f.cve)).map((f) => f.component))];
@@ -553,7 +557,7 @@ function Watchlist() {
     <>
       <Panel title="Watched components">
         <div className="flex flex-wrap gap-2">
-          {[...new Set(findings.map((f) => `${f.component}@${f.version}`))].map((c) => (
+          {[...new Set(inventory.map((f) => `${f.component}@${f.version}`))].map((c) => (
             <Tag key={c} tone="intel">
               {c}
             </Tag>
@@ -597,7 +601,11 @@ function Watchlist() {
         </form>
         {res && (
           <div className="mt-4">
-            <div className="label-caps mb-2">{res.vulns.length} vulnerabilities found</div>
+            {res.error ? (
+              <p className="text-sm text-critical">Lookup failed: {res.error}</p>
+            ) : (
+              <div className="label-caps mb-2">{res.vulns.length} vulnerabilities found</div>
+            )}
             <ul className="space-y-1 text-sm">
               {res.vulns.map((v) => (
                 <li key={v.id}>
