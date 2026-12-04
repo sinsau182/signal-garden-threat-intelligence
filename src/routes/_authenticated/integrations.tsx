@@ -31,7 +31,15 @@ const groups = [
   ["Ticketing", ["Jira", "ServiceNow", "Linear"]],
   ["SIEM / SOAR", ["Splunk", "Microsoft Sentinel", "Elastic"]],
   ["Notifications", ["Slack", "Microsoft Teams", "Email", "Webhooks"]],
-  ["SBOM formats", ["CycloneDX 1.5", "SPDX 2.3", "CSAF 2.0 / VEX"]],
+] as const;
+
+/** SBOM formats and whether the upload pipeline (src/lib/sbom.ts) reads them today. */
+const sbomFormats = [
+  ["CycloneDX 1.4-1.6 JSON", true],
+  ["SPDX 2.2-2.3 JSON", true],
+  ["CycloneDX XML, SPDX tag-value", false],
+  ["SPDX 3.0, Yocto cve-check", false],
+  ["CSAF 2.0 / VEX", false],
 ] as const;
 
 function Integrations() {
@@ -108,12 +116,31 @@ function Integrations() {
             </ul>
           </Panel>
         ))}
+        <Panel title="SBOM formats">
+          <ul className="space-y-1 text-sm">
+            {sbomFormats.map(([f, ok]) => (
+              <li key={f} className="flex justify-between">
+                {f}
+                {ok ? <Tag tone="ok">supported</Tag> : <Tag>planned</Tag>}
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
       <Panel title="CI quick start · upload SBOM from your pipeline" className="mt-4">
         <pre className="overflow-x-auto rounded bg-background p-3 font-mono text-xs text-muted-foreground">{`- name: Generate SBOM
   run: syft . -o cyclonedx-json > sbom.json
 - name: Upload to vSOC
-  run: curl -X POST $VSOC_URL/api/public/sbom -H "x-api-key: $VSOC_KEY" --data-binary @sbom.json`}</pre>
+  run: |
+    curl --fail-with-body -X POST \\
+      "$VSOC_URL/api/public/sbom?product=p-tcu-200&release=$FIRMWARE_VERSION&source=build" \\
+      -H "x-api-key: $VSOC_SBOM_API_KEY" -H "content-type: application/json" \\
+      --data-binary @sbom.json`}</pre>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Returns 201 when filed, 200 when the same file is already filed for that release, and 422
+          with the failed checks when the SBOM lacks an author, a timestamp or component names. The
+          key is the server's <code>VSOC_SBOM_API_KEY</code>.
+        </p>
       </Panel>
     </>
   );

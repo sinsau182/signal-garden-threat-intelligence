@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
 import { findings as inventory } from "@/lib/data";
-import { overlayFindings, type LiveFinding } from "@/lib/findings";
+import { mergeInventory, overlayFindings, type LiveFinding } from "@/lib/findings";
 
 // Reads of ingested intel. The browser never reaches the database; see vsoc.functions.ts.
 
@@ -16,7 +16,7 @@ export type FindingsResult = {
   error: string | null;
 };
 
-/** Inventory findings scored with ingested CVSS, EPSS and KEV data. */
+/** Findings from uploaded SBOMs (seed inventory where a product has none), scored with ingested intel. */
 export const getFindings = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async (): Promise<FindingsResult> => {
@@ -27,13 +27,21 @@ export const getFindings = createServerFn({ method: "GET" })
     });
     try {
       const db = await admin();
-      const { data, error } = await db
-        .from("cves")
-        .select("id,cvss,epss,kev,updated_at")
-        .in("id", [...new Set(inventory.map((f) => f.cve))]);
-      if (error) throw new Error(error.message);
+      const { sbomFindings } = await import("@/lib/sbom.server");
+      const merged = mergeInventory(inventory, await sbomFindings(db));
+      const ids = [...new Set(merged.map((f) => f.cve).filter((c) => c.startsWith("CVE-")))];
+      const data = [];
+      // Ids travel in the query string, so read them in slices.
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data: rows, error } = await db
+          .from("cves")
+          .select("id,cvss,epss,kev,updated_at")
+          .in("id", ids.slice(i, i + 200));
+        if (error) throw new Error(error.message);
+        data.push(...rows);
+      }
       return {
-        findings: overlayFindings(inventory, data),
+        findings: overlayFindings(merged, data),
         updatedAt:
           data
             .map((c) => c.updated_at)

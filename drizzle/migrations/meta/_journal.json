@@ -15,6 +15,13 @@
       "when": 1795761600000,
       "tag": "0001_keycloak_auth_lockdown",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796299200000,
+      "tag": "0002_sbom",
+      "breakpoints": true
     }
   ]
 }

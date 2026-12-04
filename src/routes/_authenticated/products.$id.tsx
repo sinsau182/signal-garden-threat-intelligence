@@ -1,4 +1,7 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, useRouteContext } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { canEditSbom } from "@/lib/auth/roles";
+import { SbomPanel, sbomListQuery } from "@/components/vsoc/SbomPanel";
 import { band, products, riskScore } from "@/lib/data";
 import { useFindings } from "@/hooks/use-findings";
 import { IntelStatus } from "@/components/vsoc/IntelStatus";
@@ -24,15 +27,12 @@ export const Route = createFileRoute("/_authenticated/products/$id")({
   component: Product,
 });
 
-const releases = [
-  { v: "current", added: 6, removed: 2, newCves: 3 },
-  { v: "previous", added: 11, removed: 4, newCves: 7 },
-  { v: "older", added: 4, removed: 9, newCves: 1 },
-];
-
 function Product() {
   const p = Route.useLoaderData();
+  const { user } = useRouteContext({ from: "/_authenticated" });
   const { findings } = useFindings();
+  const sboms = useQuery(sbomListQuery(p.id));
+  const latest = sboms.data?.[0];
   const fs = findings
     .filter((f) => f.product === p.id)
     .map((f) => ({ ...f, score: riskScore(f) }))
@@ -49,18 +49,28 @@ function Product() {
       />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Risk" value={p.risk} tone={p.risk > 75 ? "critical" : "primary"} />
-        <Stat label="Components" value={p.components} tone="intel" />
-        <Stat label="Open findings" value={p.open} tone="critical" />
+        <Stat
+          label="Components"
+          value={latest ? latest.component_count : p.components}
+          hint={latest ? `SBOM ${latest.release}` : "sample data, no SBOM yet"}
+          tone="intel"
+        />
+        <Stat
+          label="Open findings"
+          value={latest ? fs.length : p.open}
+          hint={latest ? "matched from the SBOM" : "sample data, no SBOM yet"}
+          tone="critical"
+        />
         <Stat label="CRA readiness" value={`${p.cra}%`} tone="ok" />
       </div>
       <Panel title="Attack path · how an attacker reaches this product" className="mt-4">
         <AttackPath />
       </Panel>
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <Panel title="Findings" className="lg:col-span-2">
+      <div className="mt-4">
+        <Panel title={latest ? `Findings · from SBOM ${latest.release}` : "Findings · sample data"}>
           <DataTable head={["Score", "CVE", "Component", "Fix", "Status"]}>
             {fs.map((f) => (
-              <tr key={f.cve}>
+              <tr key={`${f.cve}|${f.component}|${f.version}`}>
                 <td>
                   <SevBadge sev={band(f.score)}>{f.score}</SevBadge>
                 </td>
@@ -74,20 +84,9 @@ function Product() {
             ))}
           </DataTable>
         </Panel>
-        <Panel title="Release-to-release SBOM diff">
-          <ul className="space-y-3 text-sm">
-            {releases.map((r) => (
-              <li key={r.v} className="border-b pb-2">
-                <div className="font-mono text-xs">{r.v}</div>
-                <div className="mt-1 space-x-1">
-                  <Tag tone="ok">+{r.added} comps</Tag>
-                  <Tag>−{r.removed}</Tag>
-                  <Tag tone="critical">{r.newCves} new CVEs</Tag>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Panel>
+      </div>
+      <div className="mt-4">
+        <SbomPanel productId={p.id} firmware={p.firmware} canEdit={canEditSbom(user)} />
       </div>
     </>
   );

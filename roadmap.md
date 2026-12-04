@@ -8,8 +8,11 @@
 - [x] Security hardening: invite-only signup, server-only audit log, auth on all intel functions, Rust API auth + CORS allowlist, CI
 - [x] Master threat feed registry (`config/threat-feeds.json`) with admin on/off switches, honoured by feed status, ingestion, Settings › Feed health and the Rust API
 - [x] Scheduled ingestion of KEV, NVD and EPSS into the database; finding scores and CVE catalog read from it
-- [ ] More ingestion adapters (ATT&CK STIX, abuse.ch, CISA ICS); OSV matching needs SBOMs
+- [ ] More ingestion adapters (ATT&CK STIX, abuse.ch, CISA ICS)
 - [ ] Keyed feeds (NVD key, OTX, GreyNoise, GitHub, VirusTotal, Shodan) — waiting on API keys
-- [ ] SBOM upload + parsing (CycloneDX/SPDX) and live matching
+- [x] SBOM upload (UI and CI API), CycloneDX/SPDX JSON parsing, NTIA quality checks, release diff, OSV matching by PURL, findings from SBOMs
+- [x] Priority rules (design 5.3.2): KEV and EPSS > 0.35 flag findings high priority, with the reason shown; ASIL, exploit-reachability and attack-path rules wait on data
+- [x] Affected products for a CVE (design 5.3.1, FR-VX-01): search a CVE or GHSA id across every uploaded SBOM, current and older releases
+- [ ] SBOM: CPE matching via NVD, XML/tag-value/SPDX 3.0/Yocto/spreadsheet formats, manual corrections with approval, merging sources, product registry in the database
 - [x] Very detailed proposal document
 - [x] Plan: add Stack, Actors, User flows, Data flow, Sequence sections

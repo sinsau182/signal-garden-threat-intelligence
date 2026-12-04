@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { findings } from "@/lib/data";
 import { cadenceMs, feeds, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
+import { matchedCveIds, rematchLatest } from "@/lib/sbom.server";
 import {
   EPSS_BATCH_SIZE,
   fetchEpss,
@@ -297,7 +298,14 @@ export async function syncEpss(admin: Admin) {
           .range(from, to),
       EPSS_BACKFILL,
     );
-    const all = [...new Set([...(await kevIds(admin)), ...TRACKED_CVES, ...unscored])];
+    const all = [
+      ...new Set([
+        ...(await kevIds(admin)),
+        ...TRACKED_CVES,
+        ...(await matchedCveIds(admin)),
+        ...unscored,
+      ]),
+    ];
     const failures: string[] = [];
     let updated = 0;
     for (let i = 0; i < all.length; i += EPSS_BATCH_SIZE) {
@@ -330,12 +338,33 @@ export async function syncEpss(admin: Admin) {
 }
 
 /**
- * Ingestion adapters keyed by registry id, in run order: EPSS last, so it scores new CVEs.
+ * OSV.dev has no bulk feed: it is queried by the PURLs in our SBOMs. Each run re-checks
+ * every product's latest SBOM, so a newly published advisory becomes a finding.
+ */
+export async function syncOsv(admin: Admin) {
+  return run(admin, "osv", async () => {
+    const results = await rematchLatest(admin);
+    const failed = results.filter((r) => r.status === "error");
+    if (failed.length > 0)
+      throw new Error(
+        `${failed.length} of ${results.length} SBOM(s) failed: ${failed.map((r) => r.note).join("; ")}`,
+      );
+    return {
+      itemsIn: results.reduce((n, r) => n + r.checked, 0),
+      itemsNew: results.reduce((n, r) => n + r.newMatches, 0),
+    };
+  });
+}
+
+/**
+ * Ingestion adapters keyed by registry id, in run order: EPSS last, so it scores new CVEs
+ * (including those OSV has just matched).
  * A registry feed without an adapter is catalog-only for now.
  */
 export const ADAPTERS: Record<string, (admin: Admin) => Promise<FeedRunResult>> = {
   kev: syncKev,
   nvd: syncNvd,
+  osv: syncOsv,
   epss: syncEpss,
 };
 

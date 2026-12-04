@@ -24,6 +24,7 @@ import { Route as AuthenticatedVulnerabilitiesRouteImport } from './routes/_auth
 import { Route as AuthenticatedProductsIdRouteImport } from './routes/_authenticated/products.$id'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
 import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
+import { Route as ApiPublicSbomRouteImport } from './routes/api/public/sbom'
 import { Route as ApiPublicCronFeedsRouteImport } from './routes/api/public/cron/feeds'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
@@ -104,6 +105,11 @@ const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
   path: '/api/auth/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSbomRoute = ApiPublicSbomRouteImport.update({
+  id: '/api/public/sbom',
+  path: '/api/public/sbom',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronFeedsRoute = ApiPublicCronFeedsRouteImport.update({
   id: '/api/public/cron/feeds',
   path: '/api/public/cron/feeds',
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/products/$id': typeof AuthenticatedProductsIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/public/sbom': typeof ApiPublicSbomRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
 export interface FileRoutesByTo {
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/products/$id': typeof AuthenticatedProductsIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/public/sbom': typeof ApiPublicSbomRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
 export interface FileRoutesById {
@@ -161,6 +169,7 @@ export interface FileRoutesById {
   '/_authenticated/products/$id': typeof AuthenticatedProductsIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/public/sbom': typeof ApiPublicSbomRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
 export interface FileRouteTypes {
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/products/$id'
     | '/api/auth/callback'
     | '/api/auth/login'
+    | '/api/public/sbom'
     | '/api/public/cron/feeds'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/products/$id'
     | '/api/auth/callback'
     | '/api/auth/login'
+    | '/api/public/sbom'
     | '/api/public/cron/feeds'
   id:
     | '__root__'
@@ -215,6 +226,7 @@ export interface FileRouteTypes {
     | '/_authenticated/products/$id'
     | '/api/auth/callback'
     | '/api/auth/login'
+    | '/api/public/sbom'
     | '/api/public/cron/feeds'
   fileRoutesById: FileRoutesById
 }
@@ -223,6 +235,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
+  ApiPublicSbomRoute: typeof ApiPublicSbomRoute
   ApiPublicCronFeedsRoute: typeof ApiPublicCronFeedsRoute
 }
 
@@ -333,6 +346,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/sbom': {
+      id: '/api/public/sbom'
+      path: '/api/public/sbom'
+      fullPath: '/api/public/sbom'
+      preLoaderRoute: typeof ApiPublicSbomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/feeds': {
       id: '/api/public/cron/feeds'
       path: '/api/public/cron/feeds'
@@ -390,6 +410,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
+  ApiPublicSbomRoute: ApiPublicSbomRoute,
   ApiPublicCronFeedsRoute: ApiPublicCronFeedsRoute,
 }
 export const routeTree = rootRouteImport

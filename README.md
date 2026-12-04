@@ -16,20 +16,45 @@ Commits to `main` sync back to Lovable, so keep `main` buildable.
 | Upstream clients | `src/lib/upstream.ts`                 | One place for KEV, EPSS, NVD and OSV URLs, timeouts, types and caching.                |
 | Ingestion        | `src/lib/feeds.server.ts`             | Feed adapters that upsert into the `cves` table, recorded in `feed_runs`.              |
 | Scheduled run    | `src/routes/api/public/cron/feeds.ts` | Cron endpoint protected by `LOVABLE_CRON_SECRET`.                                      |
+| SBOMs            | `src/lib/sbom*.ts`                    | CycloneDX/SPDX parsing, NTIA checks, OSV matching. CI upload at `/api/public/sbom`.    |
 | Feed catalog     | `config/threat-feeds.json`            | Master list of feeds with on/off switches. Loaded only via `src/lib/feed-registry.ts`. |
 | Database         | `drizzle/migrations/`                 | Supabase Postgres, reached only by server code.                                        |
 | Sign-in          | `src/lib/auth/`, `infra/keycloak/`    | Keycloak (OIDC) with a server-side session cookie.                                     |
 | Rust API         | `api/`                                | Experimental port of the intel endpoints. See `api/README.md`.                         |
 
-Finding scores (CVSS, EPSS, KEV) on the dashboard, vulnerabilities, product and report pages
-come from the ingested `cves` table, overlaid on a seed inventory by `src/lib/findings.ts`. The
-inventory itself (products, components, suppliers, PSIRT cases, actors) is still seed data in
-`src/lib/data.ts` until SBOM upload exists.
+Findings come from each product's latest SBOM, scored with CVSS, EPSS and KEV from the ingested
+`cves` table (`src/lib/findings.ts`). A product without an SBOM still shows seed findings from
+`src/lib/data.ts`, as do products, suppliers, PSIRT cases and actors.
+
+### SBOM upload
+
+On a product page, users with the `product-security-engineer` or an admin role upload CycloneDX
+1.4-1.6 or SPDX 2.2-2.3 JSON for a firmware release. Build pipelines post the same files:
+
+```sh
+curl --fail-with-body -X POST \
+  "$APP_BASE_URL/api/public/sbom?product=p-tcu-200&release=2.9.1&source=build" \
+  -H "x-api-key: $VSOC_SBOM_API_KEY" -H 'content-type: application/json' --data-binary @sbom.json
+```
+
+| Status | Meaning                                                                     |
+| ------ | --------------------------------------------------------------------------- |
+| 201    | Filed and matched                                                           |
+| 200    | The same file is already filed for this product release                     |
+| 401    | Missing or wrong key                                                        |
+| 422    | Rejected: unknown product, unsupported format, or no author/timestamp/names |
+
+The received file is archived unchanged in `sboms.raw`; the database lets server code add SBOMs
+but not rewrite or delete them. Components are checked against the NTIA minimum elements (design
+document 5.2.5) and matched against OSV.dev by package URL on upload, then again on the `osv`
+feed's cadence. Components with only a CPE are not matched yet. Not built yet: XML, tag-value,
+SPDX 3.0, Yocto and spreadsheet formats, manual corrections with approval, merging sources.
 
 ### Feed ingestion
 
-KEV, NVD and EPSS are ingested into `cves`. OSV is an on-demand lookup. Other registry feeds are
-catalog entries without an adapter. A scheduler should call the cron endpoint every 5-15 minutes:
+KEV, NVD and EPSS are ingested into `cves`. The `osv` adapter re-matches every product's latest
+SBOM, and EPSS also scores the CVEs it finds. Other registry feeds are catalog entries without an
+adapter. A scheduler should call the cron endpoint every 5-15 minutes:
 
 ```sh
 curl -X POST "$APP_BASE_URL/api/public/cron/feeds" \

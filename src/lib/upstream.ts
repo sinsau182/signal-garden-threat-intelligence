@@ -11,6 +11,7 @@ export const UPSTREAM = {
   epss: "https://api.first.org/data/v1/epss",
   nvd: "https://services.nvd.nist.gov/rest/json/cves/2.0",
   osv: "https://api.osv.dev/v1/query",
+  osvBatch: "https://api.osv.dev/v1/querybatch",
 } as const;
 
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -177,6 +178,69 @@ export async function queryOsvPackage(pkg: {
     }),
   });
   return json.vulns ?? [];
+}
+
+/** A full OSV record, as `/v1/query` returns it. Only the fields we use are typed. */
+export type OsvRecord = OsvVuln & {
+  severity?: { type: string; score: string }[];
+  affected?: {
+    package?: { name?: string; ecosystem?: string; purl?: string };
+    ranges?: { type: string; events: Record<string, string>[] }[];
+    database_specific?: { severity?: string };
+  }[];
+  database_specific?: { severity?: string };
+};
+
+/** OSV accepts up to 1000 queries in one batch. */
+export const OSV_BATCH_SIZE = 1000;
+
+/**
+ * Which PURLs (each carrying a version) have any known vulnerability. One request per
+ * 1000 PURLs; returns the indexes of PURLs with at least one hit.
+ */
+export async function osvAffectedIndexes(purls: readonly string[]): Promise<Set<number>> {
+  const hits = new Set<number>();
+  for (let i = 0; i < purls.length; i += OSV_BATCH_SIZE) {
+    const chunk = purls.slice(i, i + OSV_BATCH_SIZE);
+    const json = await fetchJson<{ results: { vulns?: { id: string }[] }[] }>(
+      "OSV",
+      UPSTREAM.osvBatch,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ queries: chunk.map((purl) => ({ package: { purl } })) }),
+      },
+      30_000,
+    );
+    json.results.forEach((r, j) => {
+      if (r.vulns?.length) hits.add(i + j);
+    });
+  }
+  return hits;
+}
+
+/** Full OSV records affecting one versioned PURL, following pagination. */
+export async function osvRecordsForPurl(purl: string, maxPages = 5): Promise<OsvRecord[]> {
+  const out: OsvRecord[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const json = await fetchJson<{ vulns?: OsvRecord[]; next_page_token?: string }>(
+      "OSV",
+      UPSTREAM.osv,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          package: { purl },
+          ...(pageToken ? { page_token: pageToken } : {}),
+        }),
+      },
+    );
+    out.push(...(json.vulns ?? []));
+    pageToken = json.next_page_token;
+    if (!pageToken) break;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- cache

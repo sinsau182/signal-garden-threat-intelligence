@@ -12,8 +12,10 @@ import {
 } from "recharts";
 import { band, products, riskScore } from "@/lib/data";
 import { useFindings } from "@/hooks/use-findings";
+import { PRIORITY_SHORT, priorityReasons, priorityRules } from "@/lib/priority";
 import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { CveCatalog } from "@/components/vsoc/CveCatalog";
+import { AffectedLookup } from "@/components/vsoc/AffectedLookup";
 import { DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
@@ -42,14 +44,18 @@ const lifecycle = ["Open", "Triage", "In remediation", "Not affected (VEX)", "Fi
 function Vulns() {
   const { findings } = useFindings();
   const [kevOnly, setKevOnly] = useState(false);
+  const [highOnly, setHighOnly] = useState(false);
+  const [tab, setTab] = useState("cve");
+  const [lookup, setLookup] = useState<string | undefined>();
   const [sel, setSel] = useState<string | null>("CVE-2021-44228p-ivi-700");
   const rows = useMemo(
     () =>
       findings
-        .map((f) => ({ ...f, score: riskScore(f) }))
+        .map((f) => ({ ...f, score: riskScore(f), priority: priorityReasons(f) }))
         .filter((f) => !kevOnly || f.kev)
-        .sort((a, b) => b.score - a.score),
-    [findings, kevOnly],
+        .filter((f) => !highOnly || f.priority.length > 0)
+        .sort((a, b) => b.priority.length - a.priority.length || b.score - a.score),
+    [findings, kevOnly, highOnly],
   );
   const selected = rows.find((r) => r.cve + r.product === sel) ?? rows[0];
   const byFix = Object.values(
@@ -76,6 +82,9 @@ function Vulns() {
             <label className="flex items-center gap-2 text-sm">
               <Switch checked={kevOnly} onCheckedChange={setKevOnly} /> Known exploited only
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Switch checked={highOnly} onCheckedChange={setHighOnly} /> High priority only
+            </label>
           </div>
         }
       />
@@ -89,16 +98,22 @@ function Vulns() {
           />
         ))}
       </div>
-      <Tabs defaultValue="cve">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
           <TabsTrigger value="cve">By CVE</TabsTrigger>
           <TabsTrigger value="fix">By fix (remediation)</TabsTrigger>
           <TabsTrigger value="matrix">EPSS × CVSS</TabsTrigger>
+          <TabsTrigger value="affected">Affected products</TabsTrigger>
           <TabsTrigger value="catalog">CVE catalog</TabsTrigger>
         </TabsList>
         <TabsContent value="cve" className="mt-4 grid gap-4 lg:grid-cols-3">
-          <Panel className="lg:col-span-2" title={`${rows.length} findings`}>
-            <DataTable head={["Score", "CVE", "Component", "Product", "Signals", "Status"]}>
+          <Panel
+            className="lg:col-span-2"
+            title={`${rows.length} findings · ${rows.filter((r) => r.priority.length > 0).length} high priority`}
+          >
+            <DataTable
+              head={["Score", "Priority", "CVE", "Component", "Product", "Signals", "Status"]}
+            >
               {rows.map((f) => (
                 <tr
                   key={f.cve + f.product}
@@ -107,6 +122,15 @@ function Vulns() {
                 >
                   <td>
                     <SevBadge sev={band(f.score)}>{f.score}</SevBadge>
+                  </td>
+                  <td>
+                    {f.priority.length > 0 ? (
+                      <Tag tone="critical">
+                        High · {f.priority.map((r) => PRIORITY_SHORT[r]).join(", ")}
+                      </Tag>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">normal</span>
+                    )}
                   </td>
                   <td className="font-mono text-xs text-primary">{f.cve}</td>
                   <td className="font-mono text-xs">{f.component}</td>
@@ -143,6 +167,31 @@ function Vulns() {
                 ))}
               </ul>
               <div className="mt-4 text-sm">
+                <span className="label-caps">Priority</span>
+                <div className="mb-1">
+                  {selected.priority.length > 0 ? "High: at least one rule fires" : "Normal"}
+                </div>
+                <ul className="space-y-1 text-xs">
+                  {priorityRules().map((r) => {
+                    const fired = selected.priority.includes(r.id);
+                    return (
+                      <li key={r.id} className="flex justify-between gap-2">
+                        <span className={r.available ? "" : "text-muted-foreground"}>
+                          {r.label}
+                        </span>
+                        {!r.available ? (
+                          <span className="text-muted-foreground">no data yet</span>
+                        ) : fired ? (
+                          <Tag tone="critical">yes</Tag>
+                        ) : (
+                          <span className="text-muted-foreground">no</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+              <div className="mt-4 text-sm">
                 <span className="label-caps">Fix</span>
                 <div>
                   Upgrade <span className="font-mono">{selected.component}</span> {selected.version}{" "}
@@ -152,6 +201,16 @@ function Vulns() {
               <div className="mt-3 text-sm">
                 <span className="label-caps">Affects</span>
                 <div>{products.find((p) => p.id === selected.product)?.name}</div>
+                <button
+                  type="button"
+                  className="mt-1 text-xs text-primary hover:underline"
+                  onClick={() => {
+                    setLookup(selected.cve);
+                    setTab("affected");
+                  }}
+                >
+                  Show every product with {selected.cve} →
+                </button>
               </div>
             </Panel>
           )}
@@ -173,6 +232,9 @@ function Vulns() {
               ))}
             </DataTable>
           </Panel>
+        </TabsContent>
+        <TabsContent value="affected" className="mt-4">
+          <AffectedLookup initial={lookup} />
         </TabsContent>
         <TabsContent value="catalog" className="mt-4">
           <CveCatalog />

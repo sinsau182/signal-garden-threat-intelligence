@@ -42,3 +42,8 @@ export const canUseApp = (user: Pick<SessionUser, "roles">) => hasAnyRole(user, 
 export const ADMIN_ROLES: readonly Role[] = ["org-admin", "platform-admin"];
 
 export const isAdmin = (user: Pick<SessionUser, "roles">) => hasAnyRole(user, ADMIN_ROLES);
+
+/** Roles that may file and re-check SBOMs (design document 2.4: Product Security Engineer). */
+export const SBOM_EDITOR_ROLES: readonly Role[] = ["product-security-engineer", ...ADMIN_ROLES];
+export const canEditSbom = (user: Pick<SessionUser, "roles">) =>
+  hasAnyRole(user, SBOM_EDITOR_ROLES);
