@@ -56,8 +56,9 @@
       "access": "Free key",
       "cadence": "1h",
       "url": "https://github.com/advisories",
-      "enabled": false,
-      "authEnv": "GITHUB_TOKEN"
+      "enabled": true,
+      "authEnv": "GITHUB_TOKEN",
+      "note": "GITHUB_TOKEN is optional: anonymous calls work at 60 requests/hour."
     },
     {
       "id": "cvelist",
@@ -98,7 +99,8 @@
       "access": "Free",
       "cadence": "12h",
       "url": "https://security-tracker.debian.org",
-      "enabled": true
+      "enabled": true,
+      "note": "Debian DSA and Ubuntu USN advisories."
     },
     {
       "id": "cisa-ics",
@@ -128,7 +130,8 @@
       "access": "Free",
       "cadence": "12h",
       "url": "https://wid.cert-bund.de",
-      "enabled": true
+      "enabled": true,
+      "note": "BSI WID advisories and CERT/CC vulnerability notes."
     },
     {
       "id": "vendor-csaf",
@@ -138,7 +141,8 @@
       "access": "Free",
       "cadence": "6h",
       "url": "https://csaf.io",
-      "enabled": true
+      "enabled": true,
+      "note": "Polls Siemens (ROLIE), Red Hat and Cisco (changes.csv). Bosch PSIRT publishes no CSAF provider metadata yet."
     },
     {
       "id": "auto-isac",
@@ -159,7 +163,8 @@
       "access": "Free",
       "cadence": "weekly",
       "url": "https://attack.mitre.org",
-      "enabled": true
+      "enabled": true,
+      "note": "Ingests the ICS and Mobile matrices; Enterprise (~45 MB) is too large for a hosted function."
     },
     {
       "id": "otx",
@@ -180,8 +185,9 @@
       "access": "Free key",
       "cadence": "15m",
       "url": "https://abuse.ch",
-      "enabled": false,
-      "authEnv": "ABUSECH_AUTH_KEY"
+      "enabled": true,
+      "authEnv": "ABUSECH_AUTH_KEY",
+      "note": "Feodo Tracker works without a key. ThreatFox IOCs are added when ABUSECH_AUTH_KEY is set (abuse.ch exports need a free Auth-Key since Oct 2026)."
     },
     {
       "id": "misp-circl",
@@ -202,7 +208,8 @@
       "cadence": "1h",
       "url": "https://www.greynoise.io",
       "enabled": false,
-      "authEnv": "GREYNOISE_API_KEY"
+      "authEnv": "GREYNOISE_API_KEY",
+      "note": "On-demand IP lookup (Threat intel > IOC lookup), not a polled feed."
     },
     {
       "id": "shodan-censys",
@@ -224,7 +231,8 @@
       "cadence": "on demand",
       "url": "https://www.virustotal.com",
       "enabled": false,
-      "authEnv": "VT_API_KEY"
+      "authEnv": "VT_API_KEY",
+      "note": "On-demand IP/domain/hash lookup (Threat intel > IOC lookup), not a polled feed."
     },
     {
       "id": "news-rss",
@@ -244,8 +252,9 @@
       "access": "Free key",
       "cadence": "1h",
       "url": "https://github.com/search",
-      "enabled": false,
-      "authEnv": "GITHUB_TOKEN"
+      "enabled": true,
+      "authEnv": "GITHUB_TOKEN",
+      "note": "GITHUB_TOKEN is optional: anonymous search allows 10 requests/minute."
     }
   ]
 }

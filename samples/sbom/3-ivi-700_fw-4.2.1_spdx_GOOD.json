@@ -1,0 +1,104 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "IVI-700 Infotainment 4.2.1",
+  "documentNamespace": "https://breachlabz.example/spdx/ivi-700-4.2.1-bf91adc9-eacf-49af-b43e-33f34883450e",
+  "creationInfo": {
+    "created": "2026-12-02T10:00:00Z",
+    "creators": ["Organization: Tier-1 Infotainment Supplier", "Tool: syft-1.0.0"]
+  },
+  "documentDescribes": ["SPDXRef-fw"],
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-fw",
+      "name": "IVI-700 Infotainment",
+      "versionInfo": "4.2.1",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: Tier-1 Infotainment Supplier"
+    },
+    {
+      "SPDXID": "SPDXRef-curl",
+      "name": "curl",
+      "versionInfo": "7.83.0",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: Daniel Stenberg",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:deb/debian/curl@7.83.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-jackson",
+      "name": "jackson-databind",
+      "versionInfo": "2.9.10",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: FasterXML",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:maven/com.fasterxml.jackson.core/jackson-databind@2.9.10"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-axios",
+      "name": "axios",
+      "versionInfo": "0.21.0",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: Axios",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:npm/axios@0.21.0"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-pillow",
+      "name": "pillow",
+      "versionInfo": "8.0.0",
+      "downloadLocation": "NOASSERTION",
+      "supplier": "Organization: Python Pillow",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceType": "purl",
+          "referenceLocator": "pkg:pypi/pillow@8.0.0"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-fw"
+    },
+    {
+      "spdxElementId": "SPDXRef-fw",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-curl"
+    },
+    {
+      "spdxElementId": "SPDXRef-fw",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-jackson"
+    },
+    {
+      "spdxElementId": "SPDXRef-fw",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-axios"
+    },
+    {
+      "spdxElementId": "SPDXRef-fw",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-pillow"
+    }
+  ]
+}

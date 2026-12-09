@@ -143,7 +143,7 @@ describe("CycloneDX adapter", () => {
   });
 
   it("rejects unsupported spec versions and unnamed components", () => {
-    expect(() => parseSbom(cyclonedx({ specVersion: "1.2" }))).toThrow(SbomFormatError);
+    expect(() => parseSbom(cyclonedx({ specVersion: "1.1" }))).toThrow(SbomFormatError);
     const s = parseSbom(cyclonedx({ components: [{ version: "1" }] }));
     expect(s.accepted).toBe(false);
     expect(s.issues.some((i) => i.code === "component-name")).toBe(true);
@@ -177,12 +177,13 @@ describe("SPDX adapter", () => {
     expect(s.dependencyCount).toBe(1);
   });
 
-  it("rejects SPDX 3.0 and other documents", () => {
+  it("rejects empty SPDX 3.0 graphs and other documents", () => {
     expect(() =>
       parseSbom({ "@context": "https://spdx.org/rdf/3.0.0/spdx-context.jsonld" }),
     ).toThrow(/3\.0/);
     expect(() => parseSbom({ hello: "world" })).toThrow(SbomFormatError);
-    expect(() => parseSbomText("<bom/>")).toThrow(/Not valid JSON/);
+    expect(() => parseSbomText("<bom/>")).toThrow(/not supported/);
+    expect(() => parseSbomText("name,version")).toThrow(/Unrecognised SBOM/);
   });
 });
 

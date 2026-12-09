@@ -6,7 +6,7 @@ import { products, type Finding } from "@/lib/data";
 import { cvss3BaseScore } from "@/lib/cvss";
 import { isFeedActive } from "@/lib/feed-registry";
 import {
-  parseSbom,
+  readSbomText,
   parsePurl,
   purlBase,
   SbomFormatError,
@@ -50,6 +50,8 @@ export type FileSbomInput = {
   filename: string | null;
   text: string;
   uploadedBy: string;
+  /** The text is CycloneDX JSON the browser built from an uploaded spreadsheet. */
+  fromSpreadsheet?: boolean | undefined;
 };
 
 export type FiledSbom = {
@@ -74,14 +76,15 @@ export async function fileSbom(admin: Admin, input: FileSbomInput): Promise<File
   let doc: unknown;
   let parsed: ParsedSbom;
   try {
-    doc = JSON.parse(input.text);
-    parsed = parseSbom(doc);
+    ({ parsed, raw: doc } = readSbomText(input.text));
   } catch (e) {
     if (e instanceof SbomFormatError) throw new SbomRejectedError(e.message);
     throw new SbomRejectedError(
-      "Not valid JSON. XML, tag-value and spreadsheet SBOMs are not supported yet",
+      `Could not read the SBOM: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
+  // A spreadsheet is converted to CycloneDX JSON in the browser; record where it came from.
+  const encoding = input.fromSpreadsheet ? "spreadsheet" : parsed.encoding;
   if (!parsed.accepted)
     throw new SbomRejectedError(
       "SBOM rejected by the minimum-element checks",
@@ -114,6 +117,7 @@ export async function fileSbom(admin: Admin, input: FileSbomInput): Promise<File
       release: input.release,
       source: input.source,
       format: parsed.format,
+      encoding,
       spec_version: parsed.specVersion,
       filename: input.filename,
       sha256,

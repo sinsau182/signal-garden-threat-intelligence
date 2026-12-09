@@ -1,0 +1,109 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:b9c7f589-a262-43cb-bac4-fb523625d408",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-07T09:00:00Z",
+    "authors": [
+      {
+        "name": "BreachLabz Build Pipeline"
+      }
+    ],
+    "supplier": {
+      "name": "BreachLabz Automotive"
+    },
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "cyclonedx-cli",
+          "version": "0.25.0"
+        }
+      ]
+    },
+    "component": {
+      "type": "firmware",
+      "bom-ref": "fw",
+      "name": "TCU-200 Telematics",
+      "version": "2.9.1"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.1",
+      "supplier": {
+        "name": "Apache Software Foundation"
+      },
+      "group": "org.apache.logging.log4j",
+      "name": "log4j-core",
+      "version": "2.17.1",
+      "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.1"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:maven/org.springframework/spring-beans@5.3.17",
+      "supplier": {
+        "name": "VMware"
+      },
+      "group": "org.springframework",
+      "name": "spring-beans",
+      "version": "5.3.17",
+      "purl": "pkg:maven/org.springframework/spring-beans@5.3.17"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:golang/golang.org/x/net@v0.7.0",
+      "supplier": {
+        "name": "Go Authors"
+      },
+      "name": "golang.org/x/net",
+      "version": "v0.7.0",
+      "purl": "pkg:golang/golang.org/x/net@v0.7.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/lodash@4.17.21",
+      "supplier": {
+        "name": "OpenJS Foundation"
+      },
+      "name": "lodash",
+      "version": "4.17.21",
+      "purl": "pkg:npm/lodash@4.17.21"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/serde@1.0.188",
+      "supplier": {
+        "name": "Rust Project"
+      },
+      "name": "serde",
+      "version": "1.0.188",
+      "purl": "pkg:cargo/serde@1.0.188"
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/protobuf@3.20.1",
+      "supplier": {
+        "name": "Google"
+      },
+      "name": "protobuf",
+      "version": "3.20.1",
+      "purl": "pkg:pypi/protobuf@3.20.1"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "fw",
+      "dependsOn": [
+        "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.1",
+        "pkg:maven/org.springframework/spring-beans@5.3.17",
+        "pkg:golang/golang.org/x/net@v0.7.0",
+        "pkg:npm/lodash@4.17.21",
+        "pkg:cargo/serde@1.0.188",
+        "pkg:pypi/protobuf@3.20.1"
+      ]
+    }
+  ]
+}

@@ -6,6 +6,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { findings } from "@/lib/data";
 import { cadenceMs, feeds, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 import { matchedCveIds, rematchLatest } from "@/lib/sbom.server";
+import { INTEL_FEEDS } from "@/lib/intel-feeds";
+import type { IntelItem } from "@/lib/intel-parsers";
 import {
   EPSS_BATCH_SIZE,
   fetchEpss,
@@ -28,7 +30,7 @@ export type FeedRunResult = {
   itemsNew?: number;
   error?: string;
   /** Set when the adapter did not run: feed off in the registry, no adapter yet, or not due yet. */
-  skipped?: "disabled" | "no-adapter" | "not-due";
+  skipped?: "disabled" | "no-adapter" | "not-due" | "key-required";
 };
 type RunCounts = { itemsIn: number; itemsNew: number };
 
@@ -356,6 +358,63 @@ export async function syncOsv(admin: Admin) {
   });
 }
 
+// ---------------------------------------------------------------- intel items
+
+/** Rows per `intel_items` upsert. */
+const ITEM_CHUNK = 500;
+
+/** Upsert parsed items; returns how many were not stored before. */
+export async function storeIntelItems(admin: Admin, source: string, items: readonly IntelItem[]) {
+  // `intel_items` is newer than the generated types.
+  const db = admin as unknown as SupabaseClient;
+  const unique = [...new Map(items.map((i) => [i.id, i])).values()];
+  const known = new Set<string>();
+  for (let i = 0; i < unique.length; i += 200) {
+    const { data, error } = await db
+      .from("intel_items")
+      .select("item_id")
+      .eq("source_id", source)
+      .in(
+        "item_id",
+        unique.slice(i, i + 200).map((x) => x.id),
+      );
+    if (error) throw new Error(error.message);
+    for (const r of (data ?? []) as { item_id: string }[]) known.add(r.item_id);
+  }
+  const now = new Date().toISOString();
+  const rows = unique.map((i) => ({
+    source_id: source,
+    item_id: i.id,
+    kind: i.kind,
+    title: i.title.slice(0, 1000),
+    url: i.url,
+    published_at: i.published,
+    cves: i.cves,
+    severity: i.severity,
+    summary: i.summary,
+    data: i.data ?? {},
+    last_seen: now,
+  }));
+  for (let i = 0; i < rows.length; i += ITEM_CHUNK) {
+    const { error } = await db
+      .from("intel_items")
+      .upsert(rows.slice(i, i + ITEM_CHUNK), { onConflict: "source_id,item_id" });
+    if (error) throw new Error(error.message);
+  }
+  return { itemsIn: rows.length, itemsNew: rows.filter((r) => !known.has(r.item_id)).length };
+}
+
+const env = (name: string) => process.env[name] || undefined;
+
+/** Generic adapter for a feed implemented in `intel-feeds.ts`. */
+const intelAdapter = (id: string) => (admin: Admin) =>
+  run(admin, id, async () => {
+    const feed = INTEL_FEEDS[id]!;
+    const items = await feed.fetch(env);
+    if (items.length === 0) throw new Error("feed returned no items");
+    return storeIntelItems(admin, id, items);
+  });
+
 /**
  * Ingestion adapters keyed by registry id, in run order: EPSS last, so it scores new CVEs
  * (including those OSV has just matched).
@@ -365,6 +424,7 @@ export const ADAPTERS: Record<string, (admin: Admin) => Promise<FeedRunResult>> 
   kev: syncKev,
   nvd: syncNvd,
   osv: syncOsv,
+  ...Object.fromEntries(Object.keys(INTEL_FEEDS).map((id) => [id, intelAdapter(id)])),
   epss: syncEpss,
 };
 
@@ -443,6 +503,11 @@ export async function runFeeds(
         skipped: "disabled",
         error: `switched off (${state.disabledBy})`,
       });
+      continue;
+    }
+    const required = INTEL_FEEDS[id]?.requiresKey;
+    if (required && !process.env[required]) {
+      results.push({ source: id, ok: true, skipped: "key-required", error: `set ${required}` });
       continue;
     }
     if (dueOnly) {

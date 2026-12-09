@@ -40,7 +40,7 @@ function Product() {
   return (
     <>
       <Link to="/products" className="text-xs text-muted-foreground hover:text-primary">
-        ← Products
+        ← Products & SBOM management
       </Link>
       <PageHeader
         eyebrow={`${p.type} · firmware ${p.firmware}`}
@@ -63,7 +63,24 @@ function Product() {
         />
         <Stat label="CRA readiness" value={`${p.cra}%`} tone="ok" />
       </div>
-      <Panel title="Attack path · how an attacker reaches this product" className="mt-4">
+      <Panel
+        title="Attack path · how an attacker reaches this product"
+        className="mt-4"
+        action={
+          <div className="flex gap-3 text-xs">
+            <Link
+              to="/attack-trees"
+              search={{ product: p.id }}
+              className="text-primary hover:underline"
+            >
+              Attack trees →
+            </Link>
+            <Link to="/vehicle-logs" className="text-primary hover:underline">
+              Vehicle logs & IDS →
+            </Link>
+          </div>
+        }
+      >
         <AttackPath />
       </Panel>
       <div className="mt-4">

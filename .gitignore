@@ -45,3 +45,4 @@ pnpm-lock.yaml
 # Keycloak dev secrets
 infra/keycloak/.env
 infra/db/.env
+infra/neo4j/.env

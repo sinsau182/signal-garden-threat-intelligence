@@ -9,7 +9,19 @@ import {
   type SbomSummary,
   type UploadResult,
 } from "@/lib/sbom.functions";
-import { SBOM_MAX_BYTES, SBOM_SOURCES, SBOM_SOURCE_LABEL, type SbomSource } from "@/lib/sbom";
+import {
+  SBOM_ACCEPTED_FORMATS,
+  SBOM_ENCODING_LABEL,
+  SBOM_FILE_ACCEPT,
+  SBOM_MAX_BYTES,
+  SBOM_SOURCES,
+  SBOM_SOURCE_LABEL,
+  tableToCycloneDx,
+  type SbomSource,
+} from "@/lib/sbom";
+import { isSpreadsheet, readSpreadsheet, writeWorkbook, fileStamp } from "@/lib/export";
+import { useRouteContext } from "@tanstack/react-router";
+import { FileSpreadsheet } from "lucide-react";
 import type { Sev } from "@/lib/data";
 import { findingsQuery } from "@/hooks/use-findings";
 import { Bar, DataTable, Panel, SevBadge, Tag } from "@/components/vsoc/ui";
@@ -79,7 +91,7 @@ export function SbomPanel({
         ) : sboms.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
             No SBOM filed yet, so this product still shows sample findings. Upload a CycloneDX or
-            SPDX JSON file to replace them with real matches.
+            SPDX file, or a component spreadsheet, to replace them with real matches.
           </p>
         ) : (
           <div className="mt-4">
@@ -98,7 +110,10 @@ export function SbomPanel({
                   <td className="text-xs">{SBOM_SOURCE_LABEL[s.source]}</td>
                   <td className="font-mono text-xs">
                     {s.format === "cyclonedx" ? "CycloneDX" : "SPDX"}{" "}
-                    {s.spec_version.replace("SPDX-", "")}
+                    {s.spec_version.replace("SPDX-", "")}{" "}
+                    <span className="text-muted-foreground">
+                      {SBOM_ENCODING_LABEL[s.encoding ?? "json"]}
+                    </span>
                   </td>
                   <td className="font-mono text-xs">{s.component_count}</td>
                   <td className="w-28 text-xs">
@@ -130,6 +145,7 @@ function UploadForm({
   onFiled: (id: string) => void;
 }) {
   const qc = useQueryClient();
+  const { user } = useRouteContext({ from: "/_authenticated" });
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [release, setRelease] = useState(firmware);
@@ -140,6 +156,25 @@ function UploadForm({
     mutationFn: async () => {
       if (!file) throw new Error("Choose a file first");
       if (file.size > SBOM_MAX_BYTES) throw new Error("SBOM larger than 10 MB");
+      if (isSpreadsheet(file.name)) {
+        // Component lists become CycloneDX in the browser and then pass the same checks.
+        const rows = await readSpreadsheet(file);
+        const doc = tableToCycloneDx(rows, {
+          product: productId,
+          version: release,
+          author: user.email ?? user.name ?? user.id,
+        });
+        return uploadSbom({
+          data: {
+            productId,
+            release,
+            source,
+            filename: file.name,
+            text: JSON.stringify(doc),
+            fromSpreadsheet: true,
+          },
+        });
+      }
       const text = await file.text();
       return uploadSbom({ data: { productId, release, source, filename: file.name, text } });
     },
@@ -180,7 +215,7 @@ function UploadForm({
         <input
           ref={fileRef}
           type="file"
-          accept=".json,application/json"
+          accept={SBOM_FILE_ACCEPT}
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           className="text-xs file:mr-2 file:rounded file:border file:bg-background file:px-2 file:py-1 file:text-xs"
         />
@@ -208,8 +243,33 @@ function UploadForm({
         </Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">
-        CycloneDX 1.4-1.6 or SPDX 2.2-2.3, JSON, up to 10 MB. The file is archived unchanged and its
-        components are matched against OSV.dev.
+        Accepted, up to 10 MB: {SBOM_ACCEPTED_FORMATS.join(" · ")}. The file is archived unchanged
+        and its components are matched against OSV.dev. Spreadsheets need a name column, plus
+        version, supplier and PURL or CPE columns to pass the quality checks.{" "}
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-primary hover:underline"
+          onClick={() =>
+            void writeWorkbook("vsoc-sbom-template.xlsx", [
+              {
+                name: "Components",
+                rows: [
+                  {
+                    Name: "openssl",
+                    Version: "3.0.13",
+                    Supplier: "OpenSSL Project",
+                    PURL: "pkg:generic/openssl@3.0.13",
+                    CPE: "cpe:2.3:a:openssl:openssl:3.0.13:*:*:*:*:*:*:*",
+                    SHA256: "",
+                    License: "Apache-2.0",
+                  },
+                ],
+              },
+            ])
+          }
+        >
+          <FileSpreadsheet className="h-3 w-3" /> spreadsheet template
+        </button>
       </p>
       {result && !result.ok && (
         <div className="mt-3 rounded border border-critical/40 bg-critical/10 p-3 text-sm">
@@ -363,7 +423,45 @@ function SbomDetail({
           </>
         )}
       </Panel>
-      <Panel title={`Components · ${s.component_count}`}>
+      <Panel
+        title={`Components · ${s.component_count}`}
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              void writeWorkbook(`vsoc-sbom-${s.product_id}-${s.release}-${fileStamp()}.xlsx`, [
+                {
+                  name: "Components",
+                  rows: components.map((c) => ({
+                    Name: c.name,
+                    Version: c.version,
+                    Supplier: c.supplier,
+                    PURL: c.purl,
+                    CPE: c.cpe,
+                    Flags: c.flags.join(", "),
+                  })),
+                },
+                {
+                  name: "Vulnerabilities",
+                  rows: matches.map((m) => ({
+                    Advisory: m.advisory_id,
+                    CVE: m.cve,
+                    Component: m.component,
+                    Version: m.version,
+                    CVSS: m.cvss === null ? null : Number(m.cvss),
+                    Severity: m.severity,
+                    "Fixed in": m.fixed,
+                    Summary: m.summary,
+                  })),
+                },
+              ])
+            }
+          >
+            <FileSpreadsheet className="mr-1 h-3.5 w-3.5" /> Export Excel
+          </Button>
+        }
+      >
         {componentsShown < s.component_count && (
           <p className="mb-2 text-xs text-muted-foreground">
             Showing {componentsShown} of {s.component_count}, flagged components first.
@@ -404,7 +502,7 @@ function SbomFacts({ s }: { s: SbomSummary }) {
   const rows: [string, string][] = [
     [
       "Format",
-      `${s.format === "cyclonedx" ? "CycloneDX" : "SPDX"} ${s.spec_version.replace("SPDX-", "")}`,
+      `${s.format === "cyclonedx" ? "CycloneDX" : "SPDX"} ${s.spec_version.replace("SPDX-", "")} (${SBOM_ENCODING_LABEL[s.encoding ?? "json"]})`,
     ],
     ["Source", SBOM_SOURCE_LABEL[s.source]],
     ["Author", s.author ?? "none"],

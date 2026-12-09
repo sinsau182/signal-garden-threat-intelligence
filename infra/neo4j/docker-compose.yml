@@ -1,0 +1,27 @@
+# Local Neo4j for attack trees (ISO/SAE 21434 attack path analysis).
+# The app talks to it over the HTTP API (port 7474); Bolt (7687) is for Neo4j Browser and tools.
+# Both ports bind to 127.0.0.1 only.
+name: vsoc-neo4j
+
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: vsoc-neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?set in infra/neo4j/.env}
+      NEO4J_server_memory_heap_initial__size: 512m
+      NEO4J_server_memory_heap_max__size: 1g
+      NEO4J_server_memory_pagecache_size: 512m
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - vsoc-neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7474 >/dev/null || exit 1"]
+      interval: 5s
+      retries: 30
+
+volumes:
+  vsoc-neo4j-data:

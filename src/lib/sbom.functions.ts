@@ -15,6 +15,7 @@ export type SbomSummary = {
   release: string;
   source: (typeof SBOM_SOURCES)[number];
   format: "cyclonedx" | "spdx";
+  encoding: import("@/lib/sbom").SbomEncoding;
   spec_version: string;
   filename: string | null;
   author: string | null;
@@ -30,7 +31,7 @@ export type SbomSummary = {
 };
 
 const SUMMARY_COLUMNS =
-  "id, product_id, release, source, format, spec_version, filename, author, doc_timestamp, component_count, quality_score, issues, uploaded_by, uploaded_at, match_status, match_error, matched_at";
+  "id, product_id, release, source, format, encoding, spec_version, filename, author, doc_timestamp, component_count, quality_score, issues, uploaded_by, uploaded_at, match_status, match_error, matched_at";
 
 const productInput = z.object({ productId: z.string().trim().min(1).max(64) });
 
@@ -167,6 +168,7 @@ const uploadInput = z.object({
   source: z.enum(SBOM_SOURCES),
   filename: z.string().trim().max(255).nullable().default(null),
   text: z.string().min(2).max(SBOM_MAX_BYTES),
+  fromSpreadsheet: z.boolean().optional(),
 });
 
 export type UploadResult =

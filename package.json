@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "feeds:schedule": "bun scripts/feed-scheduler.ts",
+    "feeds:validate": "bun scripts/validate-feeds.ts",
     "check": "bun run typecheck && bun run lint && bun run test"
   },
   "overrides": {
@@ -60,8 +61,11 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "embla-carousel-react": "^8.6.0",
+    "fast-xml-parser": "^5.12.1",
     "input-otp": "^1.4.2",
     "jose": "^6",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.575.0",
     "openid-client": "^6",
     "react": "^19.2.0",
@@ -76,6 +80,7 @@
     "tw-animate-css": "^1.3.4",
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.6.6"
   },
   "devDependencies": {

@@ -1,16 +1,17 @@
 import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
+import { Car, FileCheck2, GitFork } from "lucide-react";
 import { products } from "@/lib/data";
 import { Bar, PageHeader, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/products")({
   head: () => ({
     meta: [
-      { title: "Products — vSOC" },
+      { title: "Products & SBOM management — vSOC" },
       {
         name: "description",
         content: "Your products, firmware releases, SBOMs and per-product risk.",
       },
-      { property: "og:title", content: "Products — vSOC" },
+      { property: "og:title", content: "Products & SBOM management — vSOC" },
       { property: "og:description", content: "Product portfolio with SBOM and risk posture." },
     ],
   }),
@@ -24,9 +25,30 @@ function Products() {
     <>
       <PageHeader
         eyebrow="Assets"
-        title="Products"
-        desc="Everything in the vSOC maps back to a product, release and SBOM."
+        title="Products & SBOM management"
+        desc="Everything in the vSOC maps back to a product, release and SBOM. Open a product to file SBOMs (CycloneDX, SPDX or spreadsheets) and see matched vulnerabilities."
       />
+      <div className="mb-4 grid gap-3 md:grid-cols-3">
+        <RelatedLink
+          to="/vehicle-logs"
+          icon={Car}
+          title="Vehicle logs & IDS"
+          desc="Field telemetry and intrusion detection events per product."
+        />
+        <RelatedLink
+          to="/attack-trees"
+          icon={GitFork}
+          title="Attack trees"
+          desc="Attack path analysis per product, linked to SBOM vulnerabilities."
+        />
+        <RelatedLink
+          to="/compliance"
+          icon={FileCheck2}
+          title="SBOM requirements"
+          desc="CRA, TR-03183-2 and NTIA SBOM requirements and their status."
+          search={{ sbom: true }}
+        />
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         {products.map((p) => (
           <Link
@@ -69,5 +91,33 @@ function Products() {
         ))}
       </div>
     </>
+  );
+}
+
+function RelatedLink({
+  to,
+  icon: Icon,
+  title,
+  desc,
+  search,
+}: {
+  to: "/vehicle-logs" | "/attack-trees" | "/compliance";
+  icon: typeof Car;
+  title: string;
+  desc: string;
+  search?: { sbom: boolean };
+}) {
+  return (
+    <Link
+      to={to}
+      {...(search ? { search } : {})}
+      className="panel flex items-start gap-3 p-4 transition-colors hover:border-primary/60"
+    >
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-intel" />
+      <div>
+        <div className="text-sm font-semibold">{title} →</div>
+        <div className="text-xs text-muted-foreground">{desc}</div>
+      </div>
+    </Link>
   );
 }

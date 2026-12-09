@@ -23,6 +23,7 @@ import {
 import { actors, findings as inventory, products, tactics } from "@/lib/data";
 import { feeds } from "@/lib/feed-registry";
 import { useFindings } from "@/hooks/use-findings";
+import { IntelItems } from "@/components/vsoc/IntelItems";
 import { DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -94,12 +95,16 @@ function ThreatIntel() {
       <Pipeline />
       <Tabs defaultValue="landscape" className="mt-6">
         <TabsList className="flex-wrap">
-          {["landscape", "actors", "attack", "graph", "watchlists", "sources"].map((t) => (
+          {["landscape", "items", "actors", "attack", "graph", "watchlists", "sources"].map((t) => (
             <TabsTrigger key={t} value={t} className="capitalize">
-              {t === "attack" ? "ATT&CK heatmap" : t}
+              {t === "attack" ? "ATT&CK heatmap" : t === "items" ? "Feed items" : t}
             </TabsTrigger>
           ))}
         </TabsList>
+
+        <TabsContent value="items" className="mt-4">
+          <IntelItems ourCves={new Set(findings.map((f) => f.cve))} />
+        </TabsContent>
 
         <TabsContent value="landscape" className="mt-4 space-y-4">
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -413,6 +418,8 @@ function ThreatIntel() {
                       <Tag tone="critical">unreachable</Tag>
                     ) : s.status === "key-required" ? (
                       <Tag tone="intel">key required</Tag>
+                    ) : s.status === "on-demand" ? (
+                      <Tag tone="intel">on demand</Tag>
                     ) : (
                       <Tag>planned</Tag>
                     )}

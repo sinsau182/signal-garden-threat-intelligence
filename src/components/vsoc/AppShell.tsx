@@ -4,7 +4,9 @@ import {
   Activity,
   Boxes,
   Bug,
+  Car,
   FileBarChart,
+  GitFork,
   Home,
   LogOut,
   Moon,
@@ -24,7 +26,9 @@ const nav = [
   { to: "/", label: "Home", icon: Home },
   { to: "/threat-intel", label: "Threat intel", icon: Radar, core: true },
   { to: "/vulnerabilities", label: "Vulnerabilities", icon: Bug },
-  { to: "/products", label: "Products", icon: Boxes },
+  { to: "/products", label: "Products & SBOM", icon: Boxes },
+  { to: "/vehicle-logs", label: "Vehicle logs & IDS", icon: Car },
+  { to: "/attack-trees", label: "Attack trees", icon: GitFork },
   { to: "/psirt", label: "PSIRT", icon: ShieldAlert },
   { to: "/supply-chain", label: "Supply chain", icon: Truck },
   { to: "/compliance", label: "Compliance", icon: ShieldCheck },
@@ -106,7 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Activity className="h-3.5 w-3.5 text-ok" /> Feeds operational
           </div>
           <div className="mt-1 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-ok" /> KEV · EPSS · OSV live
+            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-ok" /> KEV · EPSS · OSV · CSAF
+            live
           </div>
         </div>
       </aside>

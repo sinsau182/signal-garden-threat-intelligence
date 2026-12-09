@@ -1,11 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireAuth } from "@/lib/auth/middleware";
+import { requireAuth, requireRole } from "@/lib/auth/middleware";
+import { ADMIN_ROLES } from "@/lib/auth/roles";
+import { INTEL_FEEDS, ON_DEMAND, validateFeed, type FeedCheck } from "@/lib/intel-feeds";
+import { INTEL_KINDS, type IntelKind } from "@/lib/intel-parsers";
 import { feeds, isFeedActive, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 import {
   UPSTREAM,
   cached,
   fetchEpss,
+  fetchJson,
   fetchKevCatalog,
   fetchNvdRecent,
   fetchWithTimeout,
@@ -152,7 +156,7 @@ export const getNvdRecent = createServerFn({ method: "GET" })
 // ---------------------------------------------------------------- feed status
 
 export type FeedStatus = FeedState & {
-  status: "live" | "unreachable" | "key-required" | "planned" | "disabled";
+  status: "live" | "unreachable" | "key-required" | "on-demand" | "planned" | "disabled";
   ms: number | null;
 };
 
@@ -178,11 +182,34 @@ const PROBES: Record<string, () => Promise<{ ok: boolean; ms: number }>> = {
       body: JSON.stringify({ package: { name: "left-pad", ecosystem: "npm" }, version: "0.0.1" }),
     }),
   nvd: () => probe(`${UPSTREAM.nvd}?resultsPerPage=1`),
+  // Every other implemented feed: a GET of its probe URL. Key-gated feeds are probed only
+  // once their key is set (see loadFeedStatus).
+  ...Object.fromEntries(
+    Object.values(INTEL_FEEDS).map((f) => [
+      f.id,
+      () =>
+        probe(
+          f.probe,
+          f.requiresKey
+            ? {
+                headers: {
+                  "x-otx-api-key": process.env[f.requiresKey] ?? "",
+                  authorization: `Bearer ${process.env[f.requiresKey] ?? ""}`,
+                },
+              }
+            : undefined,
+        ),
+    ]),
+  ),
 };
 
 const loadFeedStatus = cached(5 * 60_000, async () => {
   const states = resolveFeedStates(feeds, process.env["VSOC_FEEDS_DISABLE"]);
-  const toProbe = states.filter((s) => s.active && PROBES[s.id] !== undefined);
+  const keyMissing = (id: string) => {
+    const k = INTEL_FEEDS[id]?.requiresKey;
+    return k !== undefined && !process.env[k];
+  };
+  const toProbe = states.filter((s) => s.active && PROBES[s.id] !== undefined && !keyMissing(s.id));
   const results = await Promise.all(toProbe.map((s) => PROBES[s.id]!()));
   const live = new Map(toProbe.map((s, i) => [s.id, results[i]!]));
 
@@ -190,7 +217,14 @@ const loadFeedStatus = cached(5 * 60_000, async () => {
     if (!s.active) return { ...s, status: "disabled", ms: null };
     const r = live.get(s.id);
     if (r) return { ...s, status: r.ok ? "live" : "unreachable", ms: r.ms };
-    if (s.authEnv && !process.env[s.authEnv]) return { ...s, status: "key-required", ms: null };
+    if (ON_DEMAND.has(s.id))
+      return {
+        ...s,
+        status: s.authEnv && !process.env[s.authEnv] ? "key-required" : "on-demand",
+        ms: null,
+      };
+    if (keyMissing(s.id) || (s.authEnv && !process.env[s.authEnv] && !PROBES[s.id]))
+      return { ...s, status: "key-required", ms: null };
     return { ...s, status: "planned", ms: null };
   });
   return {
@@ -246,4 +280,180 @@ export const queryOsv = createServerFn({ method: "POST" })
     } catch (err) {
       return { vulns: [], error: errorMessage(err) };
     }
+  });
+
+// ---------------------------------------------------------------- ingested intel
+
+const itemsInput = z.object({
+  source: z.string().trim().max(64).optional(),
+  kind: z.enum(INTEL_KINDS).optional(),
+  q: z.string().trim().max(100).optional(),
+  limit: z.number().int().min(1).max(500).default(100),
+});
+
+export type IntelItemRow = {
+  source_id: string;
+  item_id: string;
+  kind: IntelKind;
+  title: string;
+  url: string | null;
+  published_at: string | null;
+  cves: string[];
+  severity: string | null;
+  summary: string | null;
+};
+
+/** Items stored by the feed adapters, newest first. */
+export const listIntelItems = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .validator((input: z.input<typeof itemsInput>) => itemsInput.parse(input))
+  .handler(async ({ data }): Promise<{ items: IntelItemRow[]; error: string | null }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let q = (supabaseAdmin as unknown as import("@supabase/supabase-js").SupabaseClient)
+      .from("intel_items")
+      .select("source_id, item_id, kind, title, url, published_at, cves, severity, summary")
+      .order("published_at", { ascending: false, nullsFirst: false })
+      .limit(data.limit);
+    if (data.source) q = q.eq("source_id", data.source);
+    if (data.kind) q = q.eq("kind", data.kind);
+    if (data.q) {
+      const cve = /^CVE-\d{4}-\d{4,}$/i.test(data.q) ? data.q.toUpperCase() : null;
+      // Only letters, digits and a few separators reach the filter string.
+      q = cve
+        ? q.contains("cves", [cve])
+        : q.ilike("title", `%${data.q.replace(/[^\p{L}\p{N} ._-]/gu, "")}%`);
+    }
+    const { data: rows, error } = await q;
+    if (error) return { items: [], error: error.message };
+    return { items: (rows ?? []) as IntelItemRow[], error: null };
+  });
+
+/** Admin: fetch one feed live and report whether it parses. Nothing is stored. */
+export const testFeed = createServerFn({ method: "POST" })
+  .middleware([requireRole(ADMIN_ROLES)])
+  .validator((input: { id: string }) =>
+    z.object({ id: z.string().trim().min(1).max(64) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<FeedCheck> => {
+    if (!feeds.some((f) => f.id === data.id)) throw new Error(`Unknown feed ${data.id}`);
+    return validateFeed(data.id, (n) => process.env[n] || undefined);
+  });
+
+// ---------------------------------------------------------------- on-demand IOC lookup
+
+const iocInput = z.object({ value: z.string().trim().min(3).max(256) });
+
+export type IocVerdict = {
+  source: "greynoise" | "virustotal";
+  ok: boolean;
+  verdict: string | null;
+  detail: string | null;
+  url: string | null;
+  error?: string;
+};
+
+const IPV4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+const HASH = /^([a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64})$/i;
+const DOMAIN = /^(?=.{3,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/i;
+
+/**
+ * Look one indicator up in the on-demand services (GreyNoise Community, VirusTotal).
+ * Each runs only when it is switched on in the registry and its key is set.
+ */
+export const lookupIoc = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .validator((input: z.input<typeof iocInput>) => iocInput.parse(input))
+  .handler(async ({ data }): Promise<{ type: string; results: IocVerdict[] }> => {
+    const v = data.value;
+    const type = IPV4.test(v) ? "ip" : HASH.test(v) ? "hash" : DOMAIN.test(v) ? "domain" : null;
+    if (!type) throw new Error("Enter an IPv4 address, a domain, or an MD5/SHA-1/SHA-256 hash");
+    const results: IocVerdict[] = [];
+
+    const gn = process.env["GREYNOISE_API_KEY"];
+    if (type === "ip" && active("greynoise")) {
+      if (!gn)
+        results.push({
+          source: "greynoise",
+          ok: false,
+          verdict: null,
+          detail: null,
+          url: null,
+          error: "set GREYNOISE_API_KEY",
+        });
+      else
+        try {
+          const j = await fetchJson<{
+            classification?: string;
+            name?: string;
+            noise?: boolean;
+            riot?: boolean;
+            last_seen?: string;
+            message?: string;
+          }>("GreyNoise", `https://api.greynoise.io/v3/community/${v}`, { headers: { key: gn } });
+          results.push({
+            source: "greynoise",
+            ok: true,
+            verdict:
+              j.classification ?? (j.riot ? "benign (RIOT)" : j.noise ? "noise" : "not observed"),
+            detail:
+              [j.name, j.last_seen && `last seen ${j.last_seen}`, j.message]
+                .filter(Boolean)
+                .join(" · ") || null,
+            url: `https://viz.greynoise.io/ip/${v}`,
+          });
+        } catch (e) {
+          results.push({
+            source: "greynoise",
+            ok: false,
+            verdict: null,
+            detail: null,
+            url: null,
+            error: errorMessage(e),
+          });
+        }
+    }
+
+    const vt = process.env["VT_API_KEY"];
+    if (active("virustotal")) {
+      if (!vt)
+        results.push({
+          source: "virustotal",
+          ok: false,
+          verdict: null,
+          detail: null,
+          url: null,
+          error: "set VT_API_KEY",
+        });
+      else
+        try {
+          const path = type === "ip" ? "ip_addresses" : type === "hash" ? "files" : "domains";
+          const j = await fetchJson<{
+            data?: {
+              attributes?: { last_analysis_stats?: Record<string, number>; reputation?: number };
+            };
+          }>("VirusTotal", `https://www.virustotal.com/api/v3/${path}/${encodeURIComponent(v)}`, {
+            headers: { "x-apikey": vt },
+          });
+          const st = j.data?.attributes?.last_analysis_stats ?? {};
+          const mal = st["malicious"] ?? 0;
+          const sus = st["suspicious"] ?? 0;
+          results.push({
+            source: "virustotal",
+            ok: true,
+            verdict: mal > 0 ? "malicious" : sus > 0 ? "suspicious" : "no detections",
+            detail: `${mal} malicious, ${sus} suspicious, ${st["harmless"] ?? 0} harmless engines`,
+            url: `https://www.virustotal.com/gui/search/${encodeURIComponent(v)}`,
+          });
+        } catch (e) {
+          results.push({
+            source: "virustotal",
+            ok: false,
+            verdict: null,
+            detail: null,
+            url: null,
+            error: errorMessage(e),
+          });
+        }
+    }
+    return { type, results };
   });

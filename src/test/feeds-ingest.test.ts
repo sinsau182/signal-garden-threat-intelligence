@@ -105,7 +105,7 @@ describe("feed switches", () => {
   it("isFeedActive honours the config file and the env override", () => {
     expect(isFeedActive("kev")).toBe(true);
     expect(isFeedActive("kev", "kev")).toBe(false);
-    expect(isFeedActive("ghsa")).toBe(false);
+    expect(isFeedActive("auto-isac")).toBe(false);
     expect(isFeedActive("no-such-feed")).toBe(false);
   });
 

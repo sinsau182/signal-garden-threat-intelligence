@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
+import { Route as AuthenticatedAttackTreesRouteImport } from './routes/_authenticated/attack-trees'
 import { Route as AuthenticatedComplianceRouteImport } from './routes/_authenticated/compliance'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedProductsRouteImport } from './routes/_authenticated/products'
@@ -20,6 +21,7 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSupplyChainRouteImport } from './routes/_authenticated/supply-chain'
 import { Route as AuthenticatedThreatIntelRouteImport } from './routes/_authenticated/threat-intel'
+import { Route as AuthenticatedVehicleLogsRouteImport } from './routes/_authenticated/vehicle-logs'
 import { Route as AuthenticatedVulnerabilitiesRouteImport } from './routes/_authenticated/vulnerabilities'
 import { Route as AuthenticatedProductsIdRouteImport } from './routes/_authenticated/products.$id'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
@@ -41,6 +43,12 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAttackTreesRoute =
+  AuthenticatedAttackTreesRouteImport.update({
+    id: '/attack-trees',
+    path: '/attack-trees',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedComplianceRoute = AuthenticatedComplianceRouteImport.update({
   id: '/compliance',
   path: '/compliance',
@@ -84,6 +92,12 @@ const AuthenticatedThreatIntelRoute =
     path: '/threat-intel',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVehicleLogsRoute =
+  AuthenticatedVehicleLogsRouteImport.update({
+    id: '/vehicle-logs',
+    path: '/vehicle-logs',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVulnerabilitiesRoute =
   AuthenticatedVulnerabilitiesRouteImport.update({
     id: '/vulnerabilities',
@@ -119,6 +133,7 @@ const ApiPublicCronFeedsRoute = ApiPublicCronFeedsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
   '/auth': typeof AuthRoute
+  '/attack-trees': typeof AuthenticatedAttackTreesRoute
   '/compliance': typeof AuthenticatedComplianceRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/products': typeof AuthenticatedProductsRouteWithChildren
@@ -127,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/supply-chain': typeof AuthenticatedSupplyChainRoute
   '/threat-intel': typeof AuthenticatedThreatIntelRoute
+  '/vehicle-logs': typeof AuthenticatedVehicleLogsRoute
   '/vulnerabilities': typeof AuthenticatedVulnerabilitiesRoute
   '/products/$id': typeof AuthenticatedProductsIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
@@ -136,6 +152,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
+  '/attack-trees': typeof AuthenticatedAttackTreesRoute
   '/compliance': typeof AuthenticatedComplianceRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/products': typeof AuthenticatedProductsRouteWithChildren
@@ -144,6 +161,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/supply-chain': typeof AuthenticatedSupplyChainRoute
   '/threat-intel': typeof AuthenticatedThreatIntelRoute
+  '/vehicle-logs': typeof AuthenticatedVehicleLogsRoute
   '/vulnerabilities': typeof AuthenticatedVulnerabilitiesRoute
   '/': typeof AuthenticatedIndexRoute
   '/products/$id': typeof AuthenticatedProductsIdRoute
@@ -156,6 +174,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/_authenticated/attack-trees': typeof AuthenticatedAttackTreesRoute
   '/_authenticated/compliance': typeof AuthenticatedComplianceRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/products': typeof AuthenticatedProductsRouteWithChildren
@@ -164,6 +183,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/supply-chain': typeof AuthenticatedSupplyChainRoute
   '/_authenticated/threat-intel': typeof AuthenticatedThreatIntelRoute
+  '/_authenticated/vehicle-logs': typeof AuthenticatedVehicleLogsRoute
   '/_authenticated/vulnerabilities': typeof AuthenticatedVulnerabilitiesRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/products/$id': typeof AuthenticatedProductsIdRoute
@@ -177,6 +197,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/auth'
+    | '/attack-trees'
     | '/compliance'
     | '/integrations'
     | '/products'
@@ -185,6 +206,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/supply-chain'
     | '/threat-intel'
+    | '/vehicle-logs'
     | '/vulnerabilities'
     | '/products/$id'
     | '/api/auth/callback'
@@ -194,6 +216,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
+    | '/attack-trees'
     | '/compliance'
     | '/integrations'
     | '/products'
@@ -202,6 +225,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/supply-chain'
     | '/threat-intel'
+    | '/vehicle-logs'
     | '/vulnerabilities'
     | '/'
     | '/products/$id'
@@ -213,6 +237,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_authenticated'
     | '/auth'
+    | '/_authenticated/attack-trees'
     | '/_authenticated/compliance'
     | '/_authenticated/integrations'
     | '/_authenticated/products'
@@ -221,6 +246,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/supply-chain'
     | '/_authenticated/threat-intel'
+    | '/_authenticated/vehicle-logs'
     | '/_authenticated/vulnerabilities'
     | '/_authenticated/'
     | '/_authenticated/products/$id'
@@ -260,6 +286,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/attack-trees': {
+      id: '/_authenticated/attack-trees'
+      path: '/attack-trees'
+      fullPath: '/attack-trees'
+      preLoaderRoute: typeof AuthenticatedAttackTreesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/compliance': {
@@ -316,6 +349,13 @@ declare module '@tanstack/react-router' {
       path: '/threat-intel'
       fullPath: '/threat-intel'
       preLoaderRoute: typeof AuthenticatedThreatIntelRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/vehicle-logs': {
+      id: '/_authenticated/vehicle-logs'
+      path: '/vehicle-logs'
+      fullPath: '/vehicle-logs'
+      preLoaderRoute: typeof AuthenticatedVehicleLogsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/vulnerabilities': {
@@ -377,6 +417,7 @@ const AuthenticatedProductsRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAttackTreesRoute: typeof AuthenticatedAttackTreesRoute
   AuthenticatedComplianceRoute: typeof AuthenticatedComplianceRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedProductsRoute: typeof AuthenticatedProductsRouteWithChildren
@@ -385,11 +426,13 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSupplyChainRoute: typeof AuthenticatedSupplyChainRoute
   AuthenticatedThreatIntelRoute: typeof AuthenticatedThreatIntelRoute
+  AuthenticatedVehicleLogsRoute: typeof AuthenticatedVehicleLogsRoute
   AuthenticatedVulnerabilitiesRoute: typeof AuthenticatedVulnerabilitiesRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAttackTreesRoute: AuthenticatedAttackTreesRoute,
   AuthenticatedComplianceRoute: AuthenticatedComplianceRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedProductsRoute: AuthenticatedProductsRouteWithChildren,
@@ -398,6 +441,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSupplyChainRoute: AuthenticatedSupplyChainRoute,
   AuthenticatedThreatIntelRoute: AuthenticatedThreatIntelRoute,
+  AuthenticatedVehicleLogsRoute: AuthenticatedVehicleLogsRoute,
   AuthenticatedVulnerabilitiesRoute: AuthenticatedVulnerabilitiesRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }

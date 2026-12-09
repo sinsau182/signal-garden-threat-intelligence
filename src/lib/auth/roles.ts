@@ -47,3 +47,17 @@ export const isAdmin = (user: Pick<SessionUser, "roles">) => hasAnyRole(user, AD
 export const SBOM_EDITOR_ROLES: readonly Role[] = ["product-security-engineer", ...ADMIN_ROLES];
 export const canEditSbom = (user: Pick<SessionUser, "roles">) =>
   hasAnyRole(user, SBOM_EDITOR_ROLES);
+
+/** Roles that may change compliance assessment status. */
+export const COMPLIANCE_EDITOR_ROLES: readonly Role[] = ["compliance-officer", ...ADMIN_ROLES];
+export const canEditCompliance = (user: Pick<SessionUser, "roles">) =>
+  hasAnyRole(user, COMPLIANCE_EDITOR_ROLES);
+
+/** Roles that may create and edit attack trees (TARA work: ISO/SAE 21434 clause 15). */
+export const ATTACK_TREE_EDITOR_ROLES: readonly Role[] = [
+  "product-security-engineer",
+  "psirt-lead",
+  ...ADMIN_ROLES,
+];
+export const canEditAttackTrees = (user: Pick<SessionUser, "roles">) =>
+  hasAnyRole(user, ATTACK_TREE_EDITOR_ROLES);
