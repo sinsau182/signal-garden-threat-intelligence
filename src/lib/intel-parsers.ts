@@ -422,12 +422,62 @@ export function parseCsafDocument(json: unknown, url: string, vendor: string): I
 
 type StixObject = Record<string, unknown> & { type: string; id: string };
 
-/** Techniques and groups from an ATT&CK STIX bundle, skipping revoked and deprecated objects. */
+/**
+ * Techniques and groups from an ATT&CK STIX bundle, skipping revoked and deprecated objects.
+ * A group's `data.uses` lists the technique ids its STIX "uses" relationships point to.
+ */
 export function parseAttackBundle(json: unknown, matrix: string): IntelItem[] {
   if (!isObj(json) || !Array.isArray(json["objects"])) throw new Error("not a STIX bundle");
+  const objects = (json["objects"] as StixObject[]).filter(
+    (o) => isObj(o) && o["revoked"] !== true && o["x_mitre_deprecated"] !== true,
+  );
+  const extIds = new Map<string, string>();
+  const uses = new Map<string, Set<string>>();
+  // CVEs a group is documented exploiting: ATT&CK has no CVE field, but its own text cites
+  // them ("APT41 exploited CVE-2019-19781"), on the group, on its "uses" relationships and
+  // on campaigns attributed to it.
+  const cveText = new Map<string, string[]>();
+  const addText = (ref: string, text: unknown) => {
+    if (typeof text !== "string" || !/CVE-/i.test(text)) return;
+    cveText.set(ref, [...(cveText.get(ref) ?? []), text]);
+  };
+  const campaignOf = new Map<string, string>();
+  for (const o of objects) {
+    if (o.type !== "relationship") continue;
+    const src = o["source_ref"];
+    const dst = o["target_ref"];
+    if (typeof src !== "string" || typeof dst !== "string") continue;
+    if (o["relationship_type"] === "attributed-to" && src.startsWith("campaign--"))
+      campaignOf.set(src, dst);
+  }
+  /** The group a STIX object speaks for: a group itself, or the group a campaign is attributed to. */
+  const groupOf = (ref: string) =>
+    ref.startsWith("intrusion-set--")
+      ? ref
+      : ref.startsWith("campaign--")
+        ? (campaignOf.get(ref) ?? null)
+        : null;
+  for (const o of objects) {
+    if (o.type === "relationship" && o["relationship_type"] === "uses") {
+      const src = o["source_ref"];
+      const dst = o["target_ref"];
+      if (typeof src !== "string" || typeof dst !== "string") continue;
+      const group = groupOf(src);
+      if (!group) continue;
+      addText(group, o["description"]);
+      if (src === group && dst.startsWith("attack-pattern--")) {
+        let set = uses.get(group);
+        if (!set) uses.set(group, (set = new Set()));
+        set.add(dst);
+      }
+    } else if (o.type === "intrusion-set") addText(o.id, o["description"]);
+    else if (o.type === "campaign") {
+      const group = groupOf(o.id);
+      if (group) addText(group, o["description"]);
+    }
+  }
   const out: IntelItem[] = [];
-  for (const o of json["objects"] as StixObject[]) {
-    if (!isObj(o) || o["revoked"] === true || o["x_mitre_deprecated"] === true) continue;
+  for (const o of objects) {
     const kind = o.type === "attack-pattern" ? "ttp" : o.type === "intrusion-set" ? "actor" : null;
     if (!kind) continue;
     const ref = arr<Record<string, unknown>>(o["external_references"]).find(
@@ -436,6 +486,7 @@ export function parseAttackBundle(json: unknown, matrix: string): IntelItem[] {
     );
     if (!ref) continue;
     const extId = String(ref["external_id"]);
+    extIds.set(o.id, extId);
     const tactics = arr<Record<string, unknown>>(o["kill_chain_phases"])
       .filter(isObj)
       .map((p) => String(p["phase_name"]));
@@ -446,7 +497,7 @@ export function parseAttackBundle(json: unknown, matrix: string): IntelItem[] {
       title: `${extId} ${str(o["name"]) ?? ""}`.trim(),
       url: str(ref["url"]),
       published: isoDate(o["modified"]) ?? isoDate(o["created"]),
-      cves: [],
+      cves: kind === "actor" ? extractCves(...(cveText.get(o.id) ?? [])).sort() : [],
       severity: null,
       summary: stripHtml(str(o["description"]), 400),
       data: {
@@ -454,10 +505,53 @@ export function parseAttackBundle(json: unknown, matrix: string): IntelItem[] {
         tactics,
         aliases: arr<string>(o["aliases"]),
         platforms: arr<string>(o["x_mitre_platforms"]),
+        ...(kind === "actor" ? { stixId: o.id } : {}),
       },
     });
   }
+  // Resolve relationships once every kept technique has its ATT&CK id.
+  for (const item of out) {
+    const stixId = item.data?.["stixId"];
+    if (typeof stixId !== "string") continue;
+    const ids = [...(uses.get(stixId) ?? [])]
+      .map((ref) => extIds.get(ref))
+      .filter((t): t is string => !!t && t.startsWith("T"));
+    delete item.data!["stixId"];
+    item.data!["uses"] = [...new Set(ids)].sort();
+  }
   return out;
+}
+
+/**
+ * One item per ATT&CK id across matrices. A group (G0034 Sandworm) appears in several
+ * matrices with different techniques; keep the union of techniques, CVEs and matrices.
+ */
+export function mergeAttackItems(items: readonly IntelItem[]): IntelItem[] {
+  const out = new Map<string, IntelItem>();
+  const list = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
+  for (const i of items) {
+    const prev = out.get(i.id);
+    const matrices = [...new Set([...list(prev?.data?.["matrices"]), String(i.data?.["matrix"])])];
+    if (!prev) {
+      out.set(i.id, { ...i, data: { ...i.data, matrices } });
+      continue;
+    }
+    const union = (k: string) =>
+      [...new Set([...list(prev.data?.[k]), ...list(i.data?.[k])])].sort();
+    out.set(i.id, {
+      ...prev,
+      cves: [...new Set([...prev.cves, ...i.cves])].sort(),
+      data: {
+        ...prev.data,
+        matrices,
+        uses: union("uses"),
+        tactics: union("tactics"),
+        aliases: union("aliases"),
+        platforms: union("platforms"),
+      },
+    });
+  }
+  return [...out.values()];
 }
 
 // ---------------------------------------------------------------- MISP / CIRCL OSINT

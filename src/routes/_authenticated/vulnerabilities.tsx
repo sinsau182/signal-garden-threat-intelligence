@@ -176,12 +176,8 @@ function Vulns() {
                     const fired = selected.priority.includes(r.id);
                     return (
                       <li key={r.id} className="flex justify-between gap-2">
-                        <span className={r.available ? "" : "text-muted-foreground"}>
-                          {r.label}
-                        </span>
-                        {!r.available ? (
-                          <span className="text-muted-foreground">no data yet</span>
-                        ) : fired ? (
+                        <span>{r.label}</span>
+                        {fired ? (
                           <Tag tone="critical">yes</Tag>
                         ) : (
                           <span className="text-muted-foreground">no</span>

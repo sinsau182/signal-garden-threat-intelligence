@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { findings as seed } from "@/lib/data";
+import { riskScore } from "@/lib/data";
 import { cvss3BaseScore } from "@/lib/cvss";
-import { mergeInventory } from "@/lib/findings";
+import { productStats } from "@/lib/findings";
 import {
   componentKey,
   diffSboms,
@@ -326,12 +326,19 @@ describe("SBOM findings", () => {
     expect(out[0]).toMatchObject({ cvss: 7.5, sla: 20, fix: "1.2" });
   });
 
-  it("replaces a product's sample findings once it has an SBOM", () => {
-    const merged = mergeInventory(seed, { products: new Set(["p-tcu-200"]), findings: [f({})] });
-    expect(merged.filter((x) => x.product === "p-tcu-200")).toEqual([
-      expect.objectContaining({ cve: "CVE-1", origin: "sbom" }),
-    ]);
-    expect(merged.some((x) => x.product === "p-ivi-700" && x.origin === "seed")).toBe(true);
+  it("counts a product's open and KEV findings, with risk from its worst one", () => {
+    const list = [
+      f({ cve: "CVE-1", cvss: 9.8, kev: true }),
+      f({ cve: "CVE-2", cvss: 4 }),
+      f({ cve: "CVE-3", cvss: 10, status: "Closed" }),
+      f({ cve: "CVE-4", cvss: 10, product: "p-ivi-700" }),
+    ];
+    const st = productStats(list, "p-tcu-200", riskScore);
+    expect(st).toEqual({ open: 2, kev: 1, risk: riskScore(list[0]!) });
+  });
+
+  it("has no risk for a product without findings", () => {
+    expect(productStats([f({})], "p-bms-050", riskScore)).toEqual({ open: 0, kev: 0, risk: null });
   });
 
   it("sets remediation deadlines by CVSS band", () => {

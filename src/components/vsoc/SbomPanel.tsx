@@ -90,8 +90,8 @@ export function SbomPanel({
           <p className="mt-3 text-sm text-critical">Could not load SBOMs.</p>
         ) : sboms.length === 0 ? (
           <p className="mt-3 text-sm text-muted-foreground">
-            No SBOM filed yet, so this product still shows sample findings. Upload a CycloneDX or
-            SPDX file, or a component spreadsheet, to replace them with real matches.
+            No SBOM filed yet, so this product has no findings. Upload a CycloneDX or SPDX file, or
+            a component spreadsheet, to match its components against OSV.dev.
           </p>
         ) : (
           <div className="mt-4">
@@ -190,13 +190,17 @@ function UploadForm({
           ? "This file is already filed for that release"
           : `Filed ${r.filed.componentCount} components${m ? `, ${m.advisories} advisories matched` : ""}`,
       );
+      if (r.graphError) toast.warning(`Threat graph not refreshed: ${r.graphError}`);
       onFiled(r.filed.id);
       setFile(null);
       if (fileRef.current) fileRef.current.value = "";
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["sboms", productId] }),
+        qc.invalidateQueries({ queryKey: ["sboms", "latest"] }),
         qc.invalidateQueries({ queryKey: ["sbom", r.filed.id] }),
         qc.invalidateQueries({ queryKey: findingsQuery.queryKey }),
+        qc.invalidateQueries({ queryKey: ["threat-graph"] }),
+        qc.invalidateQueries({ queryKey: ["compliance"] }),
       ]);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Upload failed"),
@@ -306,10 +310,13 @@ function SbomDetail({
     onSuccess: async (r) => {
       if (r.status === "ok") toast.success(`${r.advisories} advisories, ${r.newMatches} new`);
       else toast.error(r.note ?? `Matching ${r.status}`);
+      if (r.graphError) toast.warning(`Threat graph not refreshed: ${r.graphError}`);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["sbom", id] }),
         qc.invalidateQueries({ queryKey: ["sboms", productId] }),
         qc.invalidateQueries({ queryKey: findingsQuery.queryKey }),
+        qc.invalidateQueries({ queryKey: ["threat-graph"] }),
+        qc.invalidateQueries({ queryKey: ["compliance"] }),
       ]);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Re-check failed"),

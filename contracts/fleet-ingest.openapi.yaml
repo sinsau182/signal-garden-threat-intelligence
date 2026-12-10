@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: vSOC fleet telemetry and IDS ingest
+  version: 1.0.0
+  description: |
+    Fleet backends push vehicle state and intrusion detection (IDS) security events
+    into the vSOC (UNECE R155 7.2.2.4 monitoring, ISO/SAE 21434 clause 8).
+
+    One call carries a batch: the latest state of any number of vehicles and any number
+    of security events. Events are evidence: they are stored append-only and never
+    rewritten. Senders retry with the same `eventId`; repeats are counted as duplicates,
+    not stored twice.
+
+    ECU, network and interface ids come from the vSOC reference vehicle topology
+    (`config/vehicle-topology.json`). The vSOC resolves the product (and so the SBOM)
+    that runs on the reporting ECU.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/public/fleet:
+    post:
+      operationId: ingestFleetBatch
+      summary: File a batch of vehicle state and IDS security events
+      security:
+        - apiKey: []
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FleetBatch" }
+            example:
+              vehicles:
+                - vehicleId: TRK-101
+                  model: Volvo FH16
+                  timestamp: 1797336000000
+                  speedKmh: 62.4
+                  fuelPct: 71
+                  engineTempC: 88.1
+                  batteryV: 12.7
+                  location: { lat: 28.6, lng: 77.2 }
+                  status: OK
+                  alert: ""
+              securityEvents:
+                - eventId: TRK-101-1797336000000-uds
+                  vehicleId: TRK-101
+                  timestamp: 1797336000000
+                  source: onboard
+                  category: uds-unauthorized-session
+                  severity: high
+                  ecuId: ecu-cgw
+                  networkId: net-can-diag
+                  interfaceId: if-cgw-obd
+                  title: Unauthorised UDS programming session request
+                  context: { service: "0x10 0x02", securityAccess: "3 failed seed/key attempts" }
+                  count: 1
+      responses:
+        "200":
+          description: Batch filed. Items listed in `rejected` were skipped; the rest were stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/IngestResult" }
+        "400":
+          description: Body is not valid JSON or does not match the schema. Nothing was stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "401":
+          description: Missing or wrong API key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "413":
+          description: Body larger than 1 MB.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "500":
+          description: Storage failed. Retry the same batch; event ids keep it idempotent.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "503":
+          description: Ingest is not configured on this server (VSOC_FLEET_API_KEY).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+components:
+  securitySchemes:
+    apiKey: { type: apiKey, in: header, name: x-api-key }
+    bearer: { type: http, scheme: bearer }
+  schemas:
+    FleetBatch:
+      type: object
+      additionalProperties: false
+      properties:
+        vehicles:
+          type: array
+          maxItems: 500
+          default: []
+          items: { $ref: "#/components/schemas/VehicleState" }
+        securityEvents:
+          type: array
+          maxItems: 1000
+          default: []
+          items: { $ref: "#/components/schemas/SecurityEvent" }
+    VehicleState:
+      type: object
+      required: [vehicleId, timestamp]
+      properties:
+        vehicleId: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
+        platform:
+          type: string
+          maxLength: 64
+          description: Topology vehicle id. Defaults to the first vehicle in the topology.
+        model: { type: string, maxLength: 120 }
+        timestamp: { type: integer, description: Unix epoch milliseconds }
+        speedKmh: { type: number }
+        fuelPct: { type: number }
+        engineTempC: { type: number }
+        batteryV: { type: number }
+        location:
+          type: object
+          required: [lat, lng]
+          properties:
+            lat: { type: number, minimum: -90, maximum: 90 }
+            lng: { type: number, minimum: -180, maximum: 180 }
+        status: { type: string, enum: [OK, WARNING, CRITICAL], default: OK }
+        alert: { type: string, maxLength: 200, default: "" }
+    SecurityEvent:
+      type: object
+      required: [eventId, vehicleId, timestamp, category, severity, ecuId, title]
+      properties:
+        eventId:
+          type: string
+          pattern: "^[A-Za-z0-9._:-]{1,128}$"
+          description: Unique per event. Retries reuse it.
+        vehicleId: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$" }
+        platform: { type: string, maxLength: 64 }
+        timestamp: { type: integer, description: Unix epoch milliseconds, when the sensor saw it }
+        source:
+          type: string
+          enum: [onboard, backend]
+          default: onboard
+          description: onboard = in-vehicle IDS sensor; backend = rule run by the fleet backend
+        category: { type: string, pattern: "^[a-z0-9-]{1,64}$" }
+        severity: { type: string, enum: [critical, high, medium, low] }
+        ecuId: { type: string, description: ECU id from the topology }
+        networkId: { type: string, description: Network id from the topology, optional }
+        interfaceId: { type: string, description: Interface id from the topology, optional }
+        title: { type: string, maxLength: 200 }
+        context:
+          type: object
+          maxProperties: 20
+          additionalProperties: { type: string, maxLength: 200 }
+          default: {}
+        count: { type: integer, minimum: 1, default: 1 }
+    IngestResult:
+      type: object
+      required: [vehicles, securityEvents, rejected]
+      properties:
+        vehicles: { type: integer, description: Vehicle states stored }
+        securityEvents:
+          type: object
+          required: [stored, duplicates]
+          properties:
+            stored: { type: integer }
+            duplicates: { type: integer }
+        rejected:
+          type: array
+          items:
+            type: object
+            required: [kind, index, reason]
+            properties:
+              kind: { type: string, enum: [vehicle, securityEvent] }
+              index: { type: integer }
+              reason: { type: string }
+    Problem:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        issues: { type: array, items: {} }

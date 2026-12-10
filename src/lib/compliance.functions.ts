@@ -65,3 +65,62 @@ export const saveAssessments = createServerFn({ method: "POST" })
     if (auditError) console.error(`[audit] compliance: ${auditError.message}`);
     return { saved: rows.length };
   });
+
+export type ComplianceEvidence = {
+  /** Each product's latest SBOM; products without one are absent. */
+  sboms: {
+    product_id: string;
+    release: string;
+    issues: import("@/lib/sbom").SbomIssue[];
+    match_status: string;
+    matched_at: string | null;
+  }[];
+  /** Last successful run per monitoring feed; null when it never ran or is switched off. */
+  feeds: Record<string, string | null>;
+};
+
+/** Evidence for the automatic per-product checks (compliance/auto.ts). */
+export const getComplianceEvidence = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async (): Promise<ComplianceEvidence> => {
+    const admin = await db();
+    const { MONITORING_FEEDS } = await import("@/lib/compliance/auto");
+    const { feeds, resolveFeedStates } = await import("@/lib/feed-registry");
+    const active = new Set(
+      resolveFeedStates(feeds, process.env["VSOC_FEEDS_DISABLE"])
+        .filter((s) => s.active)
+        .map((s) => s.id),
+    );
+    const [sboms, runs] = await Promise.all([
+      admin
+        .from("sboms")
+        .select("product_id, release, issues, match_status, matched_at, uploaded_at")
+        .order("uploaded_at", { ascending: false })
+        .limit(1000),
+      admin
+        .from("feed_runs")
+        .select("source_id, finished_at")
+        .eq("status", "ok")
+        .in("source_id", [...MONITORING_FEEDS])
+        .order("finished_at", { ascending: false })
+        .limit(200),
+    ]);
+    if (sboms.error) throw new Error(`Could not load SBOMs: ${sboms.error.message}`);
+    if (runs.error) throw new Error(`Could not load feed runs: ${runs.error.message}`);
+    const latest = new Map<string, ComplianceEvidence["sboms"][number]>();
+    for (const s of (sboms.data ?? []) as (ComplianceEvidence["sboms"][number] & {
+      uploaded_at: string;
+    })[])
+      if (!latest.has(s.product_id)) {
+        const { uploaded_at: _u, ...rest } = s;
+        latest.set(s.product_id, rest);
+      }
+    const lastOk: Record<string, string | null> = {};
+    for (const f of MONITORING_FEEDS) {
+      const run = (runs.data ?? []).find(
+        (r: { source_id: string; finished_at: string | null }) => r.source_id === f,
+      );
+      lastOk[f] = active.has(f) ? (run?.finished_at ?? null) : null;
+    }
+    return { sboms: [...latest.values()], feeds: lastOk };
+  });

@@ -1,50 +1,35 @@
 // Seed data so the vSOC is alive before live feeds/database are wired.
 export type Sev = "critical" | "high" | "medium" | "low";
 
+/**
+ * The product register: identity only. Everything measured about a product (components,
+ * findings, KEV, risk) comes from its latest uploaded SBOM. `firmware` is the release the
+ * upload form suggests; the release actually analysed is the SBOM's.
+ */
 export const products = [
   {
     id: "p-ivi-700",
     name: "IVI-700 Infotainment",
     type: "Head unit",
     firmware: "4.2.1",
-    components: 412,
-    open: 38,
-    kev: 3,
-    risk: 88,
-    cra: 62,
   },
   {
     id: "p-tcu-200",
     name: "TCU-200 Telematics",
     type: "Telematics",
     firmware: "2.9.0",
-    components: 287,
-    open: 24,
-    kev: 2,
-    risk: 76,
-    cra: 71,
   },
   {
     id: "p-bms-050",
     name: "BMS-050 Battery Mgmt",
     type: "ECU",
     firmware: "1.14.3",
-    components: 96,
-    open: 11,
-    kev: 1,
-    risk: 59,
-    cra: 80,
   },
   {
     id: "p-evse-310",
     name: "EVSE-310 Charger",
     type: "Charging",
     firmware: "3.0.7",
-    components: 198,
-    open: 17,
-    kev: 1,
-    risk: 64,
-    cra: 55,
   },
 ];
 
@@ -63,159 +48,6 @@ export type Finding = {
   status: string;
   sla: number;
 };
-
-export const findings: Finding[] = [
-  {
-    cve: "CVE-2021-44228",
-    component: "log4j-core",
-    version: "2.14.1",
-    product: "p-ivi-700",
-    cvss: 10,
-    epss: 0.975,
-    kev: true,
-    actor: true,
-    exposure: 1.3,
-    reach: 1,
-    fix: "2.17.1",
-    status: "In remediation",
-    sla: -2,
-  },
-  {
-    cve: "CVE-2021-45046",
-    component: "log4j-core",
-    version: "2.14.1",
-    product: "p-ivi-700",
-    cvss: 9,
-    epss: 0.97,
-    kev: true,
-    actor: false,
-    exposure: 1.3,
-    reach: 0.9,
-    fix: "2.17.1",
-    status: "Triage",
-    sla: 3,
-  },
-  {
-    cve: "CVE-2014-0160",
-    component: "openssl",
-    version: "1.0.1f",
-    product: "p-tcu-200",
-    cvss: 7.5,
-    epss: 0.97,
-    kev: true,
-    actor: true,
-    exposure: 1.5,
-    reach: 1,
-    fix: "1.0.1g",
-    status: "Open",
-    sla: 1,
-  },
-  {
-    cve: "CVE-2023-4911",
-    component: "glibc",
-    version: "2.35",
-    product: "p-tcu-200",
-    cvss: 7.8,
-    epss: 0.7,
-    kev: true,
-    actor: false,
-    exposure: 0.8,
-    reach: 0.7,
-    fix: "2.38-4",
-    status: "Open",
-    sla: 9,
-  },
-  {
-    cve: "CVE-2016-5195",
-    component: "linux-kernel",
-    version: "4.4.0",
-    product: "p-bms-050",
-    cvss: 7.8,
-    epss: 0.96,
-    kev: true,
-    actor: true,
-    exposure: 0.6,
-    reach: 0.8,
-    fix: "4.8.3",
-    status: "Not affected (VEX)",
-    sla: 14,
-  },
-  {
-    cve: "CVE-2021-22555",
-    component: "linux-kernel",
-    version: "4.4.0",
-    product: "p-bms-050",
-    cvss: 7.8,
-    epss: 0.4,
-    kev: false,
-    actor: false,
-    exposure: 0.6,
-    reach: 0.5,
-    fix: "5.12",
-    status: "Open",
-    sla: 21,
-  },
-  {
-    cve: "CVE-2024-3094",
-    component: "xz-utils",
-    version: "5.6.0",
-    product: "p-evse-310",
-    cvss: 10,
-    epss: 0.86,
-    kev: false,
-    actor: true,
-    exposure: 1.2,
-    reach: 1,
-    fix: "5.4.6",
-    status: "In remediation",
-    sla: 0,
-  },
-  {
-    cve: "CVE-2023-4863",
-    component: "libwebp",
-    version: "1.3.1",
-    product: "p-ivi-700",
-    cvss: 8.8,
-    epss: 0.6,
-    kev: true,
-    actor: false,
-    exposure: 1.1,
-    reach: 0.6,
-    fix: "1.3.2",
-    status: "Open",
-    sla: 5,
-  },
-  {
-    cve: "CVE-2023-38545",
-    component: "curl",
-    version: "8.3.0",
-    product: "p-tcu-200",
-    cvss: 9.8,
-    epss: 0.3,
-    kev: false,
-    actor: false,
-    exposure: 1.4,
-    reach: 0.5,
-    fix: "8.4.0",
-    status: "Triage",
-    sla: 6,
-  },
-  {
-    cve: "CVE-2022-1271",
-    component: "busybox",
-    version: "1.33",
-    product: "p-bms-050",
-    cvss: 8.8,
-    epss: 0.05,
-    kev: false,
-    actor: false,
-    exposure: 0.6,
-    reach: 0.3,
-    fix: "1.35",
-    status: "Open",
-    sla: 30,
-  },
-];
 
 /** Our differentiator: explainable composite risk score (0-100). */
 export function riskScore(
@@ -267,64 +99,6 @@ export const actors = [
     techniques: ["T1566", "T1059", "T1055"],
   },
 ];
-
-export const tactics = [
-  {
-    id: "TA0001",
-    name: "Initial Access",
-    techs: [
-      ["T1190", "Exploit public app", 9],
-      ["T1195", "Supply chain compromise", 7],
-      ["T1566", "Phishing", 3],
-      ["T1078", "Valid accounts", 4],
-    ],
-  },
-  {
-    id: "TA0002",
-    name: "Execution",
-    techs: [
-      ["T1059", "Command interpreter", 6],
-      ["T1203", "Client exploitation", 4],
-    ],
-  },
-  {
-    id: "TA0003",
-    name: "Persistence",
-    techs: [
-      ["T1505", "Server component", 5],
-      ["T1542", "Pre-OS boot", 6],
-    ],
-  },
-  {
-    id: "TA0004",
-    name: "Priv. Escalation",
-    techs: [
-      ["T1068", "Exploit for priv-esc", 8],
-      ["T1055", "Process injection", 2],
-    ],
-  },
-  {
-    id: "TA0040",
-    name: "Impact",
-    techs: [
-      ["T1486", "Data encrypted", 3],
-      ["T1485", "Data destruction", 2],
-      ["T0831", "Manipulation of control", 5],
-    ],
-  },
-  {
-    id: "TA0108",
-    name: "ICS Lateral",
-    techs: [
-      ["T0866", "Exploit remote services", 6],
-      ["T0886", "Remote services", 3],
-    ],
-  },
-] as const;
-
-// The feed catalog is configuration, not seed data. It lives in config/threat-feeds.json
-// (the master threat feed registry, where admins switch feeds on/off) and is loaded by
-// src/lib/feed-registry.ts. Import `feeds` / `FeedSource` from there.
 
 export const cases = [
   {

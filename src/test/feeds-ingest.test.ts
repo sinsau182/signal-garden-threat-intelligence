@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sanitizeSearch } from "@/lib/cves.functions";
-import { findings } from "@/lib/data";
+import { findings } from "./fixtures/findings";
 import { cadenceMs, feeds, isFeedActive } from "@/lib/feed-registry";
-import { ADAPTERS, isDue, nvdRows, nvdSince, runFeeds } from "@/lib/feeds.server";
+import { ADAPTERS, chunkByUrlLength, isDue, nvdRows, nvdSince, runFeeds } from "@/lib/feeds.server";
 import { overlayFindings } from "@/lib/findings";
 import { fetchNvdRecent, nvdCvss, nvdCwe, type NvdCve } from "@/lib/upstream";
 
@@ -148,5 +148,26 @@ describe("sanitizeSearch", () => {
   it("strips filter and wildcard syntax", () => {
     expect(sanitizeSearch('a",kev.eq.true)%*_')).toBe("a kev.eq.true");
     expect(sanitizeSearch("CVE-2021-44228")).toBe("CVE-2021-44228");
+  });
+});
+
+describe("chunkByUrlLength", () => {
+  const uuid = (n: number) => `5b773e07-e694-458b-b99c-${String(n).padStart(12, "0")}`;
+  it("keeps 100 UUID ids (misp-circl) well under a 4 KB header", () => {
+    const ids = Array.from({ length: 100 }, (_, i) => uuid(i));
+    const chunks = chunkByUrlLength(ids);
+    expect(chunks.flat()).toEqual(ids);
+    for (const c of chunks) expect(encodeURIComponent(c.join(",")).length).toBeLessThan(1500);
+    expect(chunks.length).toBeGreaterThan(1);
+  });
+  it("keeps short ids in one request", () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `CVE-2026-${i}`);
+    expect(chunkByUrlLength(ids)).toEqual([ids]);
+  });
+  it("never drops an id longer than the limit", () => {
+    expect(chunkByUrlLength(["x".repeat(2000), "a"])).toEqual([["x".repeat(2000)], ["a"]]);
+  });
+  it("returns nothing for no ids", () => {
+    expect(chunkByUrlLength([])).toEqual([]);
   });
 });

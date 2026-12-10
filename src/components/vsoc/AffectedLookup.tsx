@@ -62,8 +62,8 @@ export function AffectedLookup({ initial }: { initial?: string | undefined }) {
           )}
         </form>
         <p className="mt-2 text-xs text-muted-foreground">
-          Searches every uploaded SBOM, including older releases. Products without an SBOM are
-          answered from seed data.
+          Searches every uploaded SBOM, including older releases. Products without an SBOM cannot be
+          checked until one is uploaded.
         </p>
       </Panel>
 
@@ -129,16 +129,13 @@ export function AffectedLookup({ initial }: { initial?: string | undefined }) {
                       </td>
                       <td className="font-mono text-xs">
                         {r.release}{" "}
-                        {r.origin === "sbom" &&
-                          (r.latest ? <Tag tone="critical">current</Tag> : <Tag>older</Tag>)}
+                        {r.latest ? <Tag tone="critical">current</Tag> : <Tag>older</Tag>}
                       </td>
                       <td className="font-mono text-xs">
                         {r.component} {r.version}
                       </td>
                       <td className="font-mono text-xs text-ok">{r.fixed ?? "no fix listed"}</td>
-                      <td className="text-xs text-muted-foreground">
-                        {r.origin === "sbom" ? `SBOM · ${r.advisory}` : "seed data"}
-                      </td>
+                      <td className="text-xs text-muted-foreground">SBOM · {r.advisory}</td>
                     </tr>
                   )),
                 )}
@@ -149,6 +146,35 @@ export function AffectedLookup({ initial }: { initial?: string | undefined }) {
                 Showing the first 2000 matches only.
               </p>
             )}
+          </Panel>
+
+          <Panel title="Vehicles and ECUs reached (graph)">
+            {q.data.graphError ? (
+              <p className="text-sm text-critical">{q.data.graphError}</p>
+            ) : q.data.vehicles === null ? (
+              <p className="text-sm text-muted-foreground">
+                Neo4j is not configured, so vehicle and ECU reach is not available.
+              </p>
+            ) : q.data.vehicles.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No ECU in the vehicle topology runs firmware containing {q.data.id}.
+              </p>
+            ) : (
+              <DataTable head={["Vehicle", "Variant", "ECUs", "Firmware"]}>
+                {q.data.vehicles.map((v) => (
+                  <tr key={`${v.model}-${v.variant}`}>
+                    <td className="text-xs">{v.model}</td>
+                    <td className="text-xs">{v.variant}</td>
+                    <td className="text-xs">{v.ecus.join(", ")}</td>
+                    <td className="font-mono text-xs">{v.firmware.join(", ")}</td>
+                  </tr>
+                ))}
+              </DataTable>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              Design document 6.1 affected-product query: CVE ← Component ← Firmware ← ECU ←
+              Vehicle.
+            </p>
           </Panel>
         </>
       )}

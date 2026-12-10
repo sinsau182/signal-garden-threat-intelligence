@@ -93,10 +93,11 @@ export function Tag({
   tone = "muted",
 }: {
   children: ReactNode;
-  tone?: "muted" | "intel" | "critical" | "ok" | "primary";
+  tone?: "muted" | "intel" | "critical" | "high" | "ok" | "primary";
 }) {
   const t = {
     muted: "border-border text-muted-foreground",
+    high: "border-high/40 text-high bg-high/10",
     intel: "border-intel/40 text-intel bg-intel/10",
     critical: "border-critical/40 text-critical bg-critical/10",
     ok: "border-ok/40 text-ok bg-ok/10",

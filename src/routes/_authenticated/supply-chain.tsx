@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { findings, products, suppliers } from "@/lib/data";
+import { products, suppliers } from "@/lib/data";
+import { useFindings } from "@/hooks/use-findings";
 import { Bar, DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/supply-chain")({
@@ -82,6 +83,14 @@ const SUP: Record<string, string> = {
 const compSupplier = (c: string) => SUP[c] ?? "Other";
 
 function DepGraph() {
+  const { findings } = useFindings();
+  if (findings.length === 0)
+    return (
+      <p className="text-sm text-muted-foreground">
+        No SBOM findings yet. Upload an SBOM on a product page to draw which suppliers' components
+        sit in which product.
+      </p>
+    );
   const comps = [...new Set(findings.map((f) => f.component))];
   const sups = [...new Set(comps.map(compSupplier))];
   const W = 900,

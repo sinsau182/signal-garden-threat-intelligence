@@ -10,7 +10,6 @@ const row = (o: Partial<AffectedRow>): AffectedRow => ({
   purl: null,
   fixed: null,
   advisory: "CVE-2023-0286",
-  origin: "sbom",
   ...o,
 });
 

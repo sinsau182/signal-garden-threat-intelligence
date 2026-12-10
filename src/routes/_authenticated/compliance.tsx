@@ -23,6 +23,7 @@ import { assessmentsQuery, useRequirements } from "@/hooks/use-requirements";
 import { canEditCompliance } from "@/lib/auth/roles";
 import { fileStamp, readSpreadsheet, writeWorkbook } from "@/lib/export";
 import { DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
+import { ProductCompliance } from "@/components/vsoc/ProductCompliance";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -98,7 +99,7 @@ function Compliance() {
       <PageHeader
         eyebrow="Regulation"
         title="Compliance"
-        desc="Every requirement of the standards we report against, with its status in this tool and the page holding the evidence."
+        desc="Per product: requirements rated automatically from SBOMs, findings and feed runs. Below: every requirement with its manually assessed status and the page holding the evidence."
         right={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -135,6 +136,9 @@ function Compliance() {
         </p>
       )}
 
+      <ProductCompliance />
+
+      <h2 className="mb-3 mt-8 font-display text-lg">All requirements · assessed manually</h2>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat
           label="Requirements"

@@ -23,7 +23,6 @@ export type AffectedRow = {
   purl: string | null;
   fixed: string | null;
   advisory: string;
-  origin: "sbom" | "seed";
 };
 
 export type AffectedProduct = {

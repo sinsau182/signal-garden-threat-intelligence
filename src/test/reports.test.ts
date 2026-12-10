@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findings } from "@/lib/data";
+import { findings } from "./fixtures/findings";
 import { applyAssessments, REQUIREMENTS } from "@/lib/compliance";
 import { generateTree } from "@/lib/attack-tree";
 import {

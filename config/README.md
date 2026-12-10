@@ -46,3 +46,14 @@ Comma-separated ids forced off regardless of the file — for when an upstream f
 ### Shipped defaults
 
 Free, keyless feeds are on. Feeds that need an API key, a paid plan or a membership ship **off** until the credential exists.
+
+## `vehicle-topology.json` — vehicle topology for attack paths
+
+Vehicles, their networks, gateway routing, ECUs (with ASIL and the product they run), entry
+interfaces (with exposure: remote, adjacent, local, physical) and TARA assets (with damage
+scenario and impact), as in design document 5.2.1, plus the risk matrix (impact x feasibility
+-> 1-5). Loaded and checked only through `src/lib/topology.ts`; a bad reference (unknown
+network, ECU or duplicate id) fails at start-up. It also holds each ECU's Tier-1 `supplier`
+and the `regulations` (compliance catalog ids: `cra`, `r155`, `r156`, `iso21434`, ...) that
+apply to each vehicle and product line; the relationship graph draws both. Tests: `src/test/topology.test.ts`.
+After editing, rebuild the graph (Threat Intel › Graph › "Rebuild from PostgreSQL").

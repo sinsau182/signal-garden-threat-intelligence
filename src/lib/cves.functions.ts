@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
-import { findings as inventory } from "@/lib/data";
-import { mergeInventory, overlayFindings, type LiveFinding } from "@/lib/findings";
+import { overlayFindings, placeFindings, type LiveFinding } from "@/lib/findings";
 
 // Reads of ingested intel. The browser never reaches the database; see vsoc.functions.ts.
 
@@ -12,23 +11,19 @@ export type FindingsResult = {
   findings: LiveFinding[];
   /** Newest intel behind these scores; null when none has been ingested. */
   updatedAt: string | null;
-  /** Set when the database could not be read and seed scores are shown instead. */
+  /** Set when the database could not be read; the list is then empty. */
   error: string | null;
 };
 
-/** Findings from uploaded SBOMs (seed inventory where a product has none), scored with ingested intel. */
+/** Findings from each product's latest uploaded SBOM, scored with ingested intel. */
 export const getFindings = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .handler(async (): Promise<FindingsResult> => {
-    const fallback = (error: string): FindingsResult => ({
-      findings: overlayFindings(inventory, []),
-      updatedAt: null,
-      error,
-    });
+    const fallback = (error: string): FindingsResult => ({ findings: [], updatedAt: null, error });
     try {
       const db = await admin();
       const { sbomFindings } = await import("@/lib/sbom.server");
-      const merged = mergeInventory(inventory, await sbomFindings(db));
+      const merged = (await sbomFindings(db)).findings;
       const ids = [...new Set(merged.map((f) => f.cve).filter((c) => c.startsWith("CVE-")))];
       const data = [];
       // Ids travel in the query string, so read them in slices.
@@ -41,7 +36,7 @@ export const getFindings = createServerFn({ method: "GET" })
         data.push(...rows);
       }
       return {
-        findings: overlayFindings(merged, data),
+        findings: placeFindings(overlayFindings(merged, data), await priorityFacts(db, ids)),
         updatedAt:
           data
             .map((c) => c.updated_at)
@@ -50,7 +45,7 @@ export const getFindings = createServerFn({ method: "GET" })
         error: null,
       };
     } catch (e) {
-      console.error("[findings] using seed scores:", e);
+      console.error("[findings] could not read findings:", e);
       return fallback("Threat database unavailable");
     }
   });
@@ -102,3 +97,37 @@ export const getCveCatalog = createServerFn({ method: "GET" })
     if (error) throw new Error(`Could not load CVEs: ${error.message}`);
     return { items, total: count ?? 0 };
   });
+
+/**
+ * Facts for the 5.3.2 rules that live outside `cves`: CVEs with a public exploit or PoC
+ * (stored items of switched-on feeds) and accepted attack paths' risk per ECU (5.6).
+ */
+async function priorityFacts(db: Awaited<ReturnType<typeof admin>>, ids: readonly string[]) {
+  const { feeds, resolveFeedStates } = await import("@/lib/feed-registry");
+  const active = resolveFeedStates(feeds, process.env["VSOC_FEEDS_DISABLE"])
+    .filter((s) => s.active && (s.id === "exploitdb" || s.id === "github-poc"))
+    .map((s) => s.id);
+  const wanted = new Set(ids);
+  const exploitCves = new Set<string>();
+  for (let i = 0; active.length > 0 && i < ids.length; i += 100) {
+    const { data, error } = await db
+      .from("intel_items" as never)
+      .select("cves")
+      .in("source_id", active)
+      .overlaps("cves", ids.slice(i, i + 100) as never);
+    if (error) throw new Error(error.message);
+    for (const r of (data ?? []) as { cves: string[] }[])
+      for (const c of r.cves) if (wanted.has(c)) exploitCves.add(c);
+  }
+  const pathRiskByEcu = new Map<string, number>();
+  const { data: paths, error } = await db
+    .from("attack_paths" as never)
+    .select("risk, steps")
+    .eq("status", "accepted")
+    .not("risk", "is", null);
+  if (error) throw new Error(error.message);
+  for (const p of (paths ?? []) as { risk: number; steps: { ecuId: string | null }[] }[])
+    for (const s of p.steps)
+      if (s.ecuId) pathRiskByEcu.set(s.ecuId, Math.max(pathRiskByEcu.get(s.ecuId) ?? 0, p.risk));
+  return { exploitCves, pathRiskByEcu };
+}

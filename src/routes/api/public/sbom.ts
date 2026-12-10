@@ -56,6 +56,11 @@ export const Route = createFileRoute("/api/public/sbom")({
             ),
           });
           if (error) console.error(`[audit] could not record sbom.upload: ${error.message}`);
+          if (!filed.duplicate) {
+            const { refreshThreatGraph } = await import("@/lib/threat-graph.server");
+            const graphError = await refreshThreatGraph(supabaseAdmin);
+            if (graphError) console.error(`[sbom] threat graph not refreshed: ${graphError}`);
+          }
           return Response.json(filed, { status: filed.duplicate ? 200 : 201 });
         } catch (e) {
           if (e instanceof SbomRejectedError)

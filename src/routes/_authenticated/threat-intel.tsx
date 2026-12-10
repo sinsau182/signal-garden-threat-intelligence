@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouteContext } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -20,10 +20,13 @@ import {
   queryOsv,
   OSV_ECOSYSTEMS,
 } from "@/lib/intel.functions";
-import { actors, findings as inventory, products, tactics } from "@/lib/data";
+import { actors, products } from "@/lib/data";
 import { feeds } from "@/lib/feed-registry";
 import { useFindings } from "@/hooks/use-findings";
 import { IntelItems } from "@/components/vsoc/IntelItems";
+import { ThreatGraphPanel } from "@/components/vsoc/ThreatGraphPanel";
+import { AttackExposureGraph } from "@/components/vsoc/graph/AttackExposureGraph";
+import { canEditSbom } from "@/lib/auth/roles";
 import { DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -52,7 +55,7 @@ export const Route = createFileRoute("/_authenticated/threat-intel")({
       {
         name: "description",
         content:
-          "Live CISA KEV and EPSS intelligence, threat actors, ATT&CK heatmap, threat graph and feed catalog.",
+          "Live CISA KEV and EPSS intelligence, threat actors, ATT&CK exposure graph, relationship graph and feed catalog.",
       },
       { property: "og:title", content: "Threat intelligence — vSOC" },
       {
@@ -70,11 +73,12 @@ const tip = {
 };
 
 function ThreatIntel() {
+  const { user } = useRouteContext({ from: "/_authenticated" });
   const { data, isLoading } = useQuery(liveQuery);
   const nvd = useQuery(nvdQuery);
   const feedStatus = useQuery(feedStatusQuery);
   const { findings } = useFindings();
-  const ourCves = new Set(inventory.map((f) => f.cve));
+  const ourCves = new Set(findings.map((f) => f.cve));
   return (
     <>
       <PageHeader
@@ -97,13 +101,13 @@ function ThreatIntel() {
         <TabsList className="flex-wrap">
           {["landscape", "items", "actors", "attack", "graph", "watchlists", "sources"].map((t) => (
             <TabsTrigger key={t} value={t} className="capitalize">
-              {t === "attack" ? "ATT&CK heatmap" : t === "items" ? "Feed items" : t}
+              {t === "attack" ? "ATT&CK" : t === "items" ? "Feed items" : t}
             </TabsTrigger>
           ))}
         </TabsList>
 
         <TabsContent value="items" className="mt-4">
-          <IntelItems ourCves={new Set(findings.map((f) => f.cve))} />
+          <IntelItems ourCves={ourCves} />
         </TabsContent>
 
         <TabsContent value="landscape" className="mt-4 space-y-4">
@@ -319,37 +323,14 @@ function ThreatIntel() {
         </TabsContent>
 
         <TabsContent value="attack" className="mt-4">
-          <Panel title="MITRE ATT&CK · techniques observed against your component stack">
-            <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
-              {tactics.map((t) => (
-                <div key={t.id}>
-                  <div className="label-caps mb-2">{t.name}</div>
-                  <div className="space-y-1.5">
-                    {t.techs.map(([id, name, heat]) => (
-                      <div
-                        key={id}
-                        className="rounded border p-2 text-xs"
-                        style={{
-                          background: `color-mix(in oklab, var(--critical) ${heat * 9}%, transparent)`,
-                        }}
-                      >
-                        <div className="font-mono text-[10px] text-muted-foreground">{id}</div>
-                        {name}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Heat = number of tracked actors × exploited CVEs in your SBOMs using the technique.
-            </p>
+          <Panel title="MITRE ATT&CK · techniques that matter to your products">
+            <AttackExposureGraph />
           </Panel>
         </TabsContent>
 
         <TabsContent value="graph" className="mt-4">
-          <Panel title="Threat graph · actor → CVE → component → product">
-            <ThreatGraph />
+          <Panel title="Threat graph · Neo4j">
+            <ThreatGraphPanel canRebuild={canEditSbom(user)} />
           </Panel>
         </TabsContent>
 
@@ -468,91 +449,6 @@ function Pipeline() {
   );
 }
 
-function ThreatGraph() {
-  const findings = inventory;
-  const linked = actors.filter((a) => a.cves.length);
-  const cves = [...new Set(linked.flatMap((a) => a.cves))];
-  const comps = [...new Set(findings.filter((f) => cves.includes(f.cve)).map((f) => f.component))];
-  const prods = [...new Set(findings.filter((f) => cves.includes(f.cve)).map((f) => f.product))];
-  const W = 900,
-    H = 340;
-  const col = (items: string[], x: number) =>
-    items.map((id, i) => ({ id, x, y: ((i + 1) * H) / (items.length + 1) }));
-  const A = col(
-      linked.map((a) => a.name),
-      90,
-    ),
-    C = col(cves, 330),
-    K = col(comps, 570),
-    P = col(prods, 810);
-  const pos = new Map([...A, ...C, ...K, ...P].map((n) => [n.id, n]));
-  const edges: [string, string][] = [];
-  linked.forEach((a) => a.cves.forEach((c) => edges.push([a.name, c])));
-  findings
-    .filter((f) => cves.includes(f.cve))
-    .forEach((f) => {
-      edges.push([f.cve, f.component]);
-      edges.push([f.component, f.product]);
-    });
-  const uniq = [...new Set(edges.map((e) => e.join("|")))].map(
-    (e) => e.split("|") as [string, string],
-  );
-  const node = (n: { id: string; x: number; y: number }, color: string, label = n.id) => (
-    <g key={n.id + color}>
-      <circle cx={n.x} cy={n.y} r={7} fill={color} />
-      <text
-        x={n.x}
-        y={n.y - 12}
-        textAnchor="middle"
-        fontSize={11}
-        fill="var(--foreground)"
-        fontFamily="var(--font-mono)"
-      >
-        {label}
-      </text>
-    </g>
-  );
-  return (
-    <div className="overflow-x-auto">
-      <svg viewBox={`0 0 ${W} ${H}`} className="min-w-[700px]">
-        {["Actors", "Exploited CVEs", "Components", "Products"].map((t, i) => (
-          <text
-            key={t}
-            x={90 + i * 240}
-            y={16}
-            textAnchor="middle"
-            fontSize={10}
-            fill="var(--muted-foreground)"
-            letterSpacing="2"
-          >
-            {t.toUpperCase()}
-          </text>
-        ))}
-        {uniq.map(([a, b]) => {
-          const p = pos.get(a)!,
-            q = pos.get(b)!;
-          const mx = (p.x + q.x) / 2;
-          return (
-            <path
-              key={a + b}
-              d={`M${p.x},${p.y} C${mx},${p.y} ${mx},${q.y} ${q.x},${q.y}`}
-              stroke="var(--intel)"
-              strokeOpacity={0.4}
-              fill="none"
-            />
-          );
-        })}
-        {A.map((n) => node(n, "var(--critical)"))}
-        {C.map((n) => node(n, "var(--primary)"))}
-        {K.map((n) => node(n, "var(--intel)"))}
-        {P.map((n) =>
-          node(n, "var(--ok)", products.find((p) => p.id === n.id)?.name.split(" ")[0]),
-        )}
-      </svg>
-    </div>
-  );
-}
-
 function Watchlist() {
   const run = useServerFn(queryOsv);
   const [name, setName] = useState("org.apache.logging.log4j:log4j-core");
@@ -560,16 +456,24 @@ function Watchlist() {
   const [eco, setEco] = useState<(typeof OSV_ECOSYSTEMS)[number]>("Maven");
   const [res, setRes] = useState<Awaited<ReturnType<typeof run>> | null>(null);
   const [busy, setBusy] = useState(false);
+  const { findings } = useFindings();
+  const watched = [...new Set(findings.map((f) => `${f.component}@${f.version}`))].sort();
   return (
     <>
-      <Panel title="Watched components">
-        <div className="flex flex-wrap gap-2">
-          {[...new Set(inventory.map((f) => `${f.component}@${f.version}`))].map((c) => (
-            <Tag key={c} tone="intel">
-              {c}
-            </Tag>
-          ))}
-        </div>
+      <Panel title="Watched components · affected components from your SBOMs">
+        {watched.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            None yet. Components appear here once an uploaded SBOM matches a known vulnerability.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {watched.map((c) => (
+              <Tag key={c} tone="intel">
+                {c}
+              </Tag>
+            ))}
+          </div>
+        )}
       </Panel>
       <Panel title="Live OSV.dev lookup · check any package version">
         <form

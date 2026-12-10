@@ -3,7 +3,6 @@
 // `runFeeds` skips anything an admin has switched off there or via VSOC_FEEDS_DISABLE.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { findings } from "@/lib/data";
 import { cadenceMs, feeds, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 import { matchedCveIds, rematchLatest } from "@/lib/sbom.server";
 import { INTEL_FEEDS } from "@/lib/intel-feeds";
@@ -39,9 +38,6 @@ type CveInsert = Database["public"]["Tables"]["cves"]["Insert"];
 const UPSERT_CHUNK = 500;
 /** Hosted PostgREST caps a response at 1000 rows, so larger reads must be paged. */
 const READ_PAGE = 1000;
-
-/** CVEs on our own components. They are always kept enriched, whatever their age. */
-const TRACKED_CVES = [...new Set(findings.map((f) => f.cve))];
 
 /** Upsert in chunks. Every row in one call must have the same keys, or absent ones become null. */
 async function upsertCves(admin: Admin, rows: CveInsert[]) {
@@ -262,15 +258,21 @@ export async function syncNvd(admin: Admin) {
       }
     }
 
-    const { data: scored, error: scoredError } = await admin
-      .from("cves")
-      .select("id")
-      .in("id", TRACKED_CVES)
-      .not("cvss", "is", null);
-    if (scoredError) throw new Error(scoredError.message);
-    const have = new Set((scored ?? []).map((r) => r.id));
+    // CVEs on our own components (matched on a product's latest SBOM) are always kept
+    // scored, whatever their age.
+    const tracked = await matchedCveIds(admin);
+    const have = new Set<string>();
+    for (let i = 0; i < tracked.length; i += 200) {
+      const { data: scored, error: scoredError } = await admin
+        .from("cves")
+        .select("id")
+        .in("id", tracked.slice(i, i + 200))
+        .not("cvss", "is", null);
+      if (scoredError) throw new Error(scoredError.message);
+      for (const r of scored ?? []) have.add(r.id);
+    }
     const stragglers = unscoredKev.length > NVD_BULK_THRESHOLD ? [] : unscoredKev;
-    const missing = new Set([...TRACKED_CVES.filter((c) => !have.has(c)), ...stragglers]);
+    const missing = new Set([...tracked.filter((c) => !have.has(c)), ...stragglers]);
     for (const id of missing) {
       const page = await request(`cveId=${encodeURIComponent(id)}`);
       await save(page.vulnerabilities.map((v) => v.cve));
@@ -301,12 +303,7 @@ export async function syncEpss(admin: Admin) {
       EPSS_BACKFILL,
     );
     const all = [
-      ...new Set([
-        ...(await kevIds(admin)),
-        ...TRACKED_CVES,
-        ...(await matchedCveIds(admin)),
-        ...unscored,
-      ]),
+      ...new Set([...(await kevIds(admin)), ...(await matchedCveIds(admin)), ...unscored]),
     ];
     const failures: string[] = [];
     let updated = 0;
@@ -363,21 +360,45 @@ export async function syncOsv(admin: Admin) {
 /** Rows per `intel_items` upsert. */
 const ITEM_CHUNK = 500;
 
+/**
+ * Most URL-encoded characters of ids in one `in.(...)` filter. PostgREST echoes the query
+ * in a response header, and nginx (the local gateway, and most proxies) rejects headers
+ * over 4 KB by default; 200 UUID-style ids (MISP) came to about 7.5 KB.
+ */
+const IN_FILTER_MAX_CHARS = 1500;
+
+/** Split ids into groups whose URL-encoded `in.(...)` list stays under `maxChars`. */
+export function chunkByUrlLength(ids: readonly string[], maxChars = IN_FILTER_MAX_CHARS) {
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let size = 0;
+  for (const id of ids) {
+    // `%2C` separator plus the id, plus PostgREST quoting for ids with reserved characters.
+    const len = encodeURIComponent(id).length + 9;
+    if (current.length > 0 && size + len > maxChars) {
+      chunks.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(id);
+    size += len;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
 /** Upsert parsed items; returns how many were not stored before. */
 export async function storeIntelItems(admin: Admin, source: string, items: readonly IntelItem[]) {
   // `intel_items` is newer than the generated types.
   const db = admin as unknown as SupabaseClient;
   const unique = [...new Map(items.map((i) => [i.id, i])).values()];
   const known = new Set<string>();
-  for (let i = 0; i < unique.length; i += 200) {
+  for (const ids of chunkByUrlLength(unique.map((x) => x.id))) {
     const { data, error } = await db
       .from("intel_items")
       .select("item_id")
       .eq("source_id", source)
-      .in(
-        "item_id",
-        unique.slice(i, i + 200).map((x) => x.id),
-      );
+      .in("item_id", ids);
     if (error) throw new Error(error.message);
     for (const r of (data ?? []) as { item_id: string }[]) known.add(r.item_id);
   }

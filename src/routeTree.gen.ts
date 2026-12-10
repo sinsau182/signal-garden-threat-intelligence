@@ -26,6 +26,7 @@ import { Route as AuthenticatedVulnerabilitiesRouteImport } from './routes/_auth
 import { Route as AuthenticatedProductsIdRouteImport } from './routes/_authenticated/products.$id'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api/auth/callback'
 import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
+import { Route as ApiPublicFleetRouteImport } from './routes/api/public/fleet'
 import { Route as ApiPublicSbomRouteImport } from './routes/api/public/sbom'
 import { Route as ApiPublicCronFeedsRouteImport } from './routes/api/public/cron/feeds'
 
@@ -119,6 +120,11 @@ const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
   path: '/api/auth/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicFleetRoute = ApiPublicFleetRouteImport.update({
+  id: '/api/public/fleet',
+  path: '/api/public/fleet',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSbomRoute = ApiPublicSbomRouteImport.update({
   id: '/api/public/sbom',
   path: '/api/public/sbom',
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/products/$id': typeof AuthenticatedProductsIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/public/fleet': typeof ApiPublicFleetRoute
   '/api/public/sbom': typeof ApiPublicSbomRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/products/$id': typeof AuthenticatedProductsIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/public/fleet': typeof ApiPublicFleetRoute
   '/api/public/sbom': typeof ApiPublicSbomRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/_authenticated/products/$id': typeof AuthenticatedProductsIdRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
+  '/api/public/fleet': typeof ApiPublicFleetRoute
   '/api/public/sbom': typeof ApiPublicSbomRoute
   '/api/public/cron/feeds': typeof ApiPublicCronFeedsRoute
 }
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/products/$id'
     | '/api/auth/callback'
     | '/api/auth/login'
+    | '/api/public/fleet'
     | '/api/public/sbom'
     | '/api/public/cron/feeds'
   fileRoutesByTo: FileRoutesByTo
@@ -231,6 +241,7 @@ export interface FileRouteTypes {
     | '/products/$id'
     | '/api/auth/callback'
     | '/api/auth/login'
+    | '/api/public/fleet'
     | '/api/public/sbom'
     | '/api/public/cron/feeds'
   id:
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/_authenticated/products/$id'
     | '/api/auth/callback'
     | '/api/auth/login'
+    | '/api/public/fleet'
     | '/api/public/sbom'
     | '/api/public/cron/feeds'
   fileRoutesById: FileRoutesById
@@ -261,6 +273,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
+  ApiPublicFleetRoute: typeof ApiPublicFleetRoute
   ApiPublicSbomRoute: typeof ApiPublicSbomRoute
   ApiPublicCronFeedsRoute: typeof ApiPublicCronFeedsRoute
 }
@@ -386,6 +399,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/fleet': {
+      id: '/api/public/fleet'
+      path: '/api/public/fleet'
+      fullPath: '/api/public/fleet'
+      preLoaderRoute: typeof ApiPublicFleetRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sbom': {
       id: '/api/public/sbom'
       path: '/api/public/sbom'
@@ -454,6 +474,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
+  ApiPublicFleetRoute: ApiPublicFleetRoute,
   ApiPublicSbomRoute: ApiPublicSbomRoute,
   ApiPublicCronFeedsRoute: ApiPublicCronFeedsRoute,
 }

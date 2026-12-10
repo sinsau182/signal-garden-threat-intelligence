@@ -1,0 +1,296 @@
+{
+  "$comment": "Reference vehicle architecture (design document 5.2.1, 5.6; risk 12.2: 'start with one reference architecture'). Master configuration: loaded only through src/lib/topology.ts. ECUs with a productId run that product's latest uploaded SBOM unless 'firmware' names a release. Suppliers (ECU Tier-1s) and regulations (ids from src/lib/compliance STANDARDS: vehicle type approval and per product line) are example values: replace them with your own.",
+  "version": 1,
+  "maxSteps": 6,
+  "riskMatrix": {
+    "$comment": "ISO/SAE 21434 risk matrix (1 to 5), impact rows by attack feasibility columns. The same scale is used in all views (5.6.3).",
+    "severe": {
+      "high": 5,
+      "medium": 4,
+      "low": 3,
+      "very-low": 2
+    },
+    "major": {
+      "high": 4,
+      "medium": 3,
+      "low": 2,
+      "very-low": 1
+    },
+    "moderate": {
+      "high": 3,
+      "medium": 2,
+      "low": 2,
+      "very-low": 1
+    },
+    "negligible": {
+      "high": 1,
+      "medium": 1,
+      "low": 1,
+      "very-low": 1
+    }
+  },
+  "products": [
+    {
+      "id": "p-tcu-200",
+      "regulations": ["r155", "r156", "iso21434"]
+    },
+    {
+      "id": "p-ivi-700",
+      "regulations": ["r155", "r156", "iso21434"]
+    },
+    {
+      "id": "p-bms-050",
+      "regulations": ["r155", "iso21434"]
+    },
+    {
+      "id": "p-evse-310",
+      "regulations": ["cra"]
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "ref-ev-2027",
+      "model": "Reference EV",
+      "modelYear": 2027,
+      "variant": "Long range AWD",
+      "regulations": ["r155", "r156"],
+      "networks": [
+        {
+          "id": "net-eth-backbone",
+          "name": "Ethernet backbone",
+          "kind": "ethernet"
+        },
+        {
+          "id": "net-eth-infotainment",
+          "name": "Infotainment Ethernet",
+          "kind": "ethernet"
+        },
+        {
+          "id": "net-can-powertrain",
+          "name": "Powertrain CAN",
+          "kind": "can"
+        },
+        {
+          "id": "net-can-body",
+          "name": "Body CAN",
+          "kind": "can"
+        },
+        {
+          "id": "net-can-diag",
+          "name": "Diagnostic CAN",
+          "kind": "can"
+        }
+      ],
+      "routing": [
+        {
+          "from": "net-eth-infotainment",
+          "to": "net-eth-backbone",
+          "via": "ecu-cgw"
+        },
+        {
+          "from": "net-eth-backbone",
+          "to": "net-eth-infotainment",
+          "via": "ecu-cgw"
+        },
+        {
+          "from": "net-eth-backbone",
+          "to": "net-can-body",
+          "via": "ecu-cgw"
+        },
+        {
+          "from": "net-eth-backbone",
+          "to": "net-can-powertrain",
+          "via": "ecu-cgw"
+        },
+        {
+          "from": "net-can-diag",
+          "to": "net-can-powertrain",
+          "via": "ecu-cgw"
+        },
+        {
+          "from": "net-can-diag",
+          "to": "net-can-body",
+          "via": "ecu-cgw"
+        }
+      ],
+      "ecus": [
+        {
+          "id": "ecu-tcu",
+          "asil": "QM",
+          "supplier": "Aurora Connect Systems",
+          "name": "Telematics control unit",
+          "domain": "connectivity",
+          "processor": "Application SoC + cellular modem",
+          "productId": "p-tcu-200",
+          "networks": ["net-eth-backbone"],
+          "interfaces": [
+            {
+              "id": "if-tcu-lte",
+              "name": "LTE / 5G cellular",
+              "kind": "cellular",
+              "exposure": "remote"
+            },
+            {
+              "id": "if-tcu-backend",
+              "name": "OEM backend (MQTT over TLS)",
+              "kind": "backend",
+              "exposure": "remote"
+            },
+            {
+              "id": "if-tcu-gnss",
+              "name": "GNSS receiver",
+              "kind": "radio",
+              "exposure": "adjacent"
+            }
+          ]
+        },
+        {
+          "id": "ecu-ivi",
+          "asil": "QM",
+          "supplier": "Lumen Cockpit Electronics",
+          "name": "In-vehicle infotainment",
+          "domain": "infotainment",
+          "processor": "Automotive application SoC",
+          "productId": "p-ivi-700",
+          "networks": ["net-eth-infotainment"],
+          "interfaces": [
+            {
+              "id": "if-ivi-bt",
+              "name": "Bluetooth",
+              "kind": "bluetooth",
+              "exposure": "adjacent"
+            },
+            {
+              "id": "if-ivi-wifi",
+              "name": "Wi-Fi hotspot",
+              "kind": "wifi",
+              "exposure": "adjacent"
+            },
+            {
+              "id": "if-ivi-usb",
+              "name": "USB media port",
+              "kind": "usb",
+              "exposure": "physical"
+            },
+            {
+              "id": "if-ivi-apps",
+              "name": "Third-party app store",
+              "kind": "backend",
+              "exposure": "remote"
+            }
+          ]
+        },
+        {
+          "id": "ecu-cgw",
+          "asil": "B",
+          "supplier": "Northbridge Automotive",
+          "name": "Central gateway",
+          "domain": "gateway",
+          "processor": "Automotive MCU with HSM",
+          "networks": [
+            "net-eth-backbone",
+            "net-eth-infotainment",
+            "net-can-powertrain",
+            "net-can-body",
+            "net-can-diag"
+          ],
+          "interfaces": [
+            {
+              "id": "if-cgw-obd",
+              "name": "OBD-II diagnostic port",
+              "kind": "obd",
+              "exposure": "physical"
+            }
+          ]
+        },
+        {
+          "id": "ecu-bms",
+          "asil": "D",
+          "supplier": "Voltaris Energy Systems",
+          "name": "Battery management system",
+          "domain": "powertrain",
+          "processor": "Safety MCU (ASIL D)",
+          "productId": "p-bms-050",
+          "networks": ["net-can-powertrain"],
+          "interfaces": []
+        },
+        {
+          "id": "ecu-obc",
+          "asil": "C",
+          "supplier": "Voltaris Energy Systems",
+          "name": "On-board charger",
+          "domain": "powertrain",
+          "processor": "Automotive MCU",
+          "networks": ["net-can-powertrain"],
+          "interfaces": [
+            {
+              "id": "if-obc-plc",
+              "name": "Charging port (ISO 15118 PLC)",
+              "kind": "charging",
+              "exposure": "adjacent"
+            }
+          ]
+        },
+        {
+          "id": "ecu-bcm",
+          "asil": "B",
+          "supplier": "Northbridge Automotive",
+          "name": "Body control module",
+          "domain": "body",
+          "processor": "Automotive MCU",
+          "networks": ["net-can-body"],
+          "interfaces": [
+            {
+              "id": "if-bcm-key",
+              "name": "Keyless entry (UWB / LF)",
+              "kind": "radio",
+              "exposure": "adjacent"
+            }
+          ]
+        }
+      ],
+      "taraAssets": [
+        {
+          "id": "asset-bms-control",
+          "name": "Battery cell balancing and contactor control",
+          "ecu": "ecu-bms",
+          "damageScenario": "Manipulated cell limits cause a thermal event while driving or charging",
+          "impact": "severe",
+          "impactCategory": "safety"
+        },
+        {
+          "id": "asset-charge-control",
+          "name": "Charging current and session control",
+          "ecu": "ecu-obc",
+          "damageScenario": "Charging current exceeds battery limits; charging denied for the fleet",
+          "impact": "major",
+          "impactCategory": "operational"
+        },
+        {
+          "id": "asset-door-locks",
+          "name": "Door lock and immobiliser commands",
+          "ecu": "ecu-bcm",
+          "damageScenario": "Vehicle unlocked and stolen without the key",
+          "impact": "major",
+          "impactCategory": "financial"
+        },
+        {
+          "id": "asset-location",
+          "name": "Vehicle location and trip history",
+          "ecu": "ecu-tcu",
+          "damageScenario": "Driver tracked; personal data disclosed",
+          "impact": "major",
+          "impactCategory": "privacy"
+        },
+        {
+          "id": "asset-ivi-user-data",
+          "name": "Paired phone contacts and messages",
+          "ecu": "ecu-ivi",
+          "damageScenario": "Contacts and messages of paired phones disclosed",
+          "impact": "moderate",
+          "impactCategory": "privacy"
+        }
+      ]
+    }
+  ]
+}

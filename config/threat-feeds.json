@@ -164,7 +164,7 @@
       "cadence": "weekly",
       "url": "https://attack.mitre.org",
       "enabled": true,
-      "note": "Ingests the ICS and Mobile matrices; Enterprise (~45 MB) is too large for a hosted function."
+      "note": "Ingests the ICS, Mobile and Enterprise matrices. Enterprise (~55 MB) is the only one whose groups cite the CVEs they exploit; set VSOC_ATTACK_ENTERPRISE=0 to skip it where memory is tight."
     },
     {
       "id": "otx",

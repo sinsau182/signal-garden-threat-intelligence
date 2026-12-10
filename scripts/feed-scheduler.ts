@@ -18,6 +18,12 @@ if (!(minutes > 0)) {
 }
 
 type Result = { source: string; ok: boolean; skipped?: string; error?: string; itemsIn?: number };
+type GraphResult = {
+  ok: boolean;
+  skipped?: string;
+  error?: string;
+  stats?: { totalNodes: number; totalRels: number };
+};
 
 async function tick(): Promise<boolean> {
   const at = new Date().toISOString();
@@ -29,12 +35,21 @@ async function tick(): Promise<boolean> {
       signal: AbortSignal.timeout(15 * 60_000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { results } = (await res.json()) as { results: Result[] };
+    const { results, graph } = (await res.json()) as { results: Result[]; graph?: GraphResult };
     for (const r of results)
       console.log(
         `${at} ${r.source}: ${r.skipped ?? (r.ok ? `ok (${r.itemsIn ?? 0} in)` : `FAILED ${r.error}`)}`,
       );
-    return results.every((r) => r.ok);
+    if (graph)
+      console.log(
+        `${at} threat-graph: ${
+          graph.skipped ??
+          (graph.ok
+            ? `ok (${graph.stats?.totalNodes ?? 0} nodes, ${graph.stats?.totalRels ?? 0} relationships)`
+            : `FAILED ${graph.error}`)
+        }`,
+      );
+    return results.every((r) => r.ok) && (graph?.ok ?? true);
   } catch (e) {
     console.error(`${at} tick failed: ${e instanceof Error ? e.message : String(e)}`);
     return false;

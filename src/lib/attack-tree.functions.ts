@@ -5,53 +5,20 @@ import { ATTACK_TREE_EDITOR_ROLES } from "@/lib/auth/roles";
 import {
   countNodes,
   feasibility,
-  flatten,
   treeSchema,
-  unflatten,
   type AttackTree,
   type Feasibility,
-  type FlatNode,
 } from "@/lib/attack-tree";
 import { products } from "@/lib/data";
 
-// Attack trees live in Neo4j:
+// Attack trees are TARA work products stored in PostgreSQL (design document 6.2). Neo4j
+// holds a derived copy (6.4) that every full sync rebuilds and every save refreshes, so
+// cross-tree questions ("which trees rely on CVE-X?") stay one graph query:
 //   (:Product)-[:HAS_TREE]->(:AttackTree)-[:ROOT]->(:AttackNode)-[:CHILD {ord}]->(:AttackNode)
-//   (:AttackNode)-[:EXPLOITS]->(:Vulnerability {id: CVE})
-//   (:AttackNode)-[:USES]->(:Technique {id: ATT&CK id})
-// so cross-tree questions ("which trees rely on CVE-X?") are one graph query.
+//   (:AttackNode)-[:EXPLOITS]->(:CVE)   (:AttackNode)-[:USES]->(:Technique)
 
+const db = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 const neo = () => import("@/lib/neo4j.server");
-
-let schemaReady: Promise<void> | null = null;
-/** Constraints and indexes, once per server instance. Schema changes need their own transaction. */
-function ensureSchema() {
-  schemaReady ??= neo()
-    .then(({ cypher }) =>
-      cypher([
-        {
-          statement:
-            "CREATE CONSTRAINT attack_tree_id IF NOT EXISTS FOR (t:AttackTree) REQUIRE t.id IS UNIQUE",
-        },
-        {
-          statement: "CREATE INDEX attack_node_tree IF NOT EXISTS FOR (n:AttackNode) ON (n.treeId)",
-        },
-        {
-          statement:
-            "CREATE CONSTRAINT vulnerability_id IF NOT EXISTS FOR (v:Vulnerability) REQUIRE v.id IS UNIQUE",
-        },
-        {
-          statement:
-            "CREATE CONSTRAINT technique_id IF NOT EXISTS FOR (t:Technique) REQUIRE t.id IS UNIQUE",
-        },
-      ]),
-    )
-    .then(() => undefined)
-    .catch((e: unknown) => {
-      schemaReady = null;
-      throw e;
-    });
-  return schemaReady;
-}
 
 export type TreeSummary = {
   id: string;
@@ -64,14 +31,10 @@ export type TreeSummary = {
   feasibility: Feasibility | null;
 };
 
-type Status<T> =
-  { configured: false; error: string } | { configured: true; error: string | null; data: T };
-
-const notConfigured = async <T>(): Promise<Status<T> | null> => {
-  const { isNeo4jConfigured, Neo4jNotConfiguredError } = await neo();
-  return isNeo4jConfigured()
-    ? null
-    : { configured: false, error: new Neo4jNotConfiguredError().message };
+export type TreeList = {
+  trees: TreeSummary[];
+  /** Whether the Neo4j copy exists; trees are saved either way. */
+  graph: boolean;
 };
 
 const productInput = z.object({ productId: z.string().trim().min(1).max(64).optional() });
@@ -80,27 +43,40 @@ const productInput = z.object({ productId: z.string().trim().min(1).max(64).opti
 export const listAttackTrees = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator((input: z.input<typeof productInput>) => productInput.parse(input))
-  .handler(async ({ data }): Promise<Status<TreeSummary[]>> => {
-    const off = await notConfigured<TreeSummary[]>();
-    if (off) return off;
-    const { cypher, records } = await neo();
-    try {
-      await ensureSchema();
-      const [r] = await cypher([
-        {
-          statement: `MATCH (t:AttackTree)
-            WHERE $productId IS NULL OR t.productId = $productId
-            RETURN t.id AS id, t.productId AS productId, t.name AS name, t.version AS version,
-                   t.updatedAt AS updatedAt, t.updatedBy AS updatedBy, t.nodes AS nodes,
-                   t.feasibility AS feasibility
-            ORDER BY t.updatedAt DESC`,
-          parameters: { productId: data.productId ?? null },
-        },
-      ]);
-      return { configured: true, error: null, data: records<TreeSummary>(r) };
-    } catch (e) {
-      return { configured: true, error: e instanceof Error ? e.message : String(e), data: [] };
-    }
+  .handler(async ({ data }): Promise<TreeList> => {
+    let q = (await db())
+      .from("attack_trees" as never)
+      .select("id, product_id, name, version, updated_at, updated_by, nodes, feasibility")
+      .order("updated_at", { ascending: false })
+      .limit(500);
+    if (data.productId) q = q.eq("product_id", data.productId);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(`Could not load attack trees: ${error.message}`);
+    const { isNeo4jConfigured } = await neo();
+    return {
+      graph: isNeo4jConfigured(),
+      trees: (
+        rows as unknown as {
+          id: string;
+          product_id: string;
+          name: string;
+          version: number;
+          updated_at: string;
+          updated_by: string;
+          nodes: number;
+          feasibility: Feasibility | null;
+        }[]
+      ).map((r) => ({
+        id: r.id,
+        productId: r.product_id,
+        name: r.name,
+        version: r.version,
+        updatedAt: r.updated_at,
+        updatedBy: r.updated_by,
+        nodes: r.nodes,
+        feasibility: r.feasibility,
+      })),
+    };
   });
 
 const idInput = z.object({ id: z.string().uuid() });
@@ -110,28 +86,17 @@ export const getAttackTree = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator((input: z.input<typeof idInput>) => idInput.parse(input))
   .handler(async ({ data }): Promise<AttackTree> => {
-    const { cypher, records } = await neo();
-    const [meta, nodes] = await cypher([
-      {
-        statement: `MATCH (t:AttackTree {id: $id})
-          RETURN t.id AS id, t.productId AS productId, t.name AS name, t.description AS description,
-                 t.version AS version, t.updatedAt AS updatedAt, t.updatedBy AS updatedBy`,
-        parameters: { id: data.id },
-      },
-      {
-        statement: `MATCH (n:AttackNode {treeId: $id})
-          OPTIONAL MATCH (p:AttackNode {treeId: $id})-[r:CHILD]->(n)
-          RETURN n.id AS id, n.label AS label, n.kind AS kind, n.feasibility AS feasibility,
-                 n.potential AS potential, n.cve AS cve, n.technique AS technique, n.threat AS threat,
-                 n.note AS note, p.id AS parentId, coalesce(r.ord, 0) AS ord`,
-        parameters: { id: data.id },
-      },
-    ]);
-    const t = records<Omit<AttackTree, "root">>(meta)[0];
-    if (!t) throw new Error("Attack tree not found");
-    const root = unflatten(records<FlatNode>(nodes));
-    if (!root) throw new Error("Attack tree has no root node");
-    return { ...t, root };
+    const { data: row, error } = await (
+      await db()
+    )
+      .from("attack_trees" as never)
+      .select("*")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) throw new Error("Attack tree not found");
+    const { rowToTree } = await import("@/lib/attack-tree.server");
+    return rowToTree(row as never);
   });
 
 /**
@@ -141,110 +106,125 @@ export const getAttackTree = createServerFn({ method: "GET" })
 export const saveAttackTree = createServerFn({ method: "POST" })
   .middleware([requireRole(ATTACK_TREE_EDITOR_ROLES)])
   .validator((input: z.input<typeof treeSchema>) => treeSchema.parse(input))
-  .handler(async ({ data, context }): Promise<{ id: string; version: number }> => {
-    if (!products.some((p) => p.id === data.productId))
-      throw new Error(`Unknown product ${data.productId}`);
-    const { cypher, records } = await neo();
-    await ensureSchema();
-    const [current] = await cypher([
-      {
-        statement: "MATCH (t:AttackTree {id: $id}) RETURN t.version AS version",
-        parameters: { id: data.id },
-      },
-    ]);
-    const stored = records<{ version: number }>(current)[0]?.version ?? 0;
-    if (stored !== data.version)
-      throw new Error(
-        `This tree was changed by someone else (version ${stored}, you edited ${data.version}). Reload it and reapply your changes.`,
-      );
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ id: string; version: number; graphError: string | null }> => {
+      if (!products.some((p) => p.id === data.productId))
+        throw new Error(`Unknown product ${data.productId}`);
+      const admin = await db();
+      const { data: current, error: readError } = await admin
+        .from("attack_trees" as never)
+        .select("version")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (readError) throw new Error(readError.message);
+      const stored = (current as { version: number } | null)?.version ?? 0;
+      if (stored !== data.version)
+        throw new Error(
+          `This tree was changed by someone else (version ${stored}, you edited ${data.version}). Reload it and reapply your changes.`,
+        );
 
-    const flat = flatten(data.root);
-    const next = stored + 1;
-    const props = {
-      name: data.name,
-      description: data.description,
-      productId: data.productId,
-      version: next,
-      updatedAt: new Date().toISOString(),
-      updatedBy: context.user.email ?? context.user.id,
-      nodes: countNodes(data.root),
-      feasibility: feasibility(data.root),
-    };
-    const p = { id: data.id, rootId: data.root.id };
-    await cypher([
-      {
-        statement: `MERGE (t:AttackTree {id: $id}) SET t += $props
-          MERGE (p:Product {id: $props.productId})
-          MERGE (p)-[:HAS_TREE]->(t)`,
-        parameters: { ...p, props },
-      },
-      { statement: "MATCH (n:AttackNode {treeId: $id}) DETACH DELETE n", parameters: p },
-      {
-        statement: `UNWIND $nodes AS n
-          CREATE (x:AttackNode)
-          SET x = n { .id, .label, .kind, .feasibility, .potential, .cve, .technique, .threat, .note }, x.treeId = $id`,
-        parameters: { ...p, nodes: flat },
-      },
-      {
-        statement: `UNWIND $nodes AS n
-          WITH n WHERE n.parentId IS NOT NULL
-          MATCH (parent:AttackNode {treeId: $id, id: n.parentId}), (child:AttackNode {treeId: $id, id: n.id})
-          CREATE (parent)-[:CHILD {ord: n.ord}]->(child)`,
-        parameters: { ...p, nodes: flat },
-      },
-      {
-        statement: `MATCH (t:AttackTree {id: $id}) OPTIONAL MATCH (t)-[old:ROOT]->() DELETE old
-          WITH t MATCH (r:AttackNode {treeId: $id, id: $rootId}) CREATE (t)-[:ROOT]->(r)`,
-        parameters: p,
-      },
-      {
-        statement: `MATCH (x:AttackNode {treeId: $id}) WHERE x.cve IS NOT NULL
-          MERGE (v:Vulnerability {id: x.cve}) MERGE (x)-[:EXPLOITS]->(v)`,
-        parameters: p,
-      },
-      {
-        statement: `MATCH (x:AttackNode {treeId: $id}) WHERE x.technique IS NOT NULL
-          MERGE (te:Technique {id: x.technique}) MERGE (x)-[:USES]->(te)`,
-        parameters: p,
-      },
-    ]);
-    return { id: data.id, version: next };
-  });
+      const next = stored + 1;
+      const row = {
+        id: data.id,
+        product_id: data.productId,
+        name: data.name,
+        description: data.description,
+        version: next,
+        tree: data.root,
+        nodes: countNodes(data.root),
+        feasibility: feasibility(data.root),
+        updated_by: context.user.email ?? context.user.id,
+        updated_at: new Date().toISOString(),
+      };
+      // Compare-and-set on the version, so two concurrent saves cannot both win.
+      const write =
+        stored === 0
+          ? admin.from("attack_trees" as never).insert(row as never)
+          : admin
+              .from("attack_trees" as never)
+              .update(row as never)
+              .eq("id", data.id)
+              .eq("version", stored);
+      const { error } = await write;
+      if (error)
+        throw new Error(
+          error.code === "23505"
+            ? "This tree was created by someone else at the same time. Reload it."
+            : error.message,
+        );
+      await audit(admin, context.user.id, "attack_tree.save", data.id, {
+        product: data.productId,
+        version: next,
+        nodes: row.nodes,
+        feasibility: row.feasibility,
+      });
+
+      const { projectTree, rowToTree } = await import("@/lib/attack-tree.server");
+      const graphError = await projectTree(rowToTree(row));
+      return { id: data.id, version: next, graphError };
+    },
+  );
 
 export const deleteAttackTree = createServerFn({ method: "POST" })
   .middleware([requireRole(ATTACK_TREE_EDITOR_ROLES)])
   .validator((input: z.input<typeof idInput>) => idInput.parse(input))
-  .handler(async ({ data }) => {
-    const { cypher } = await neo();
-    await cypher([
-      { statement: "MATCH (n:AttackNode {treeId: $id}) DETACH DELETE n", parameters: data },
-      { statement: "MATCH (t:AttackTree {id: $id}) DETACH DELETE t", parameters: data },
-    ]);
+  .handler(async ({ data, context }) => {
+    const admin = await db();
+    const { error } = await admin
+      .from("attack_trees" as never)
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await audit(admin, context.user.id, "attack_tree.delete", data.id, {});
+    const { cypher, isNeo4jConfigured } = await neo();
+    if (isNeo4jConfigured()) {
+      const { deleteTreeStatements } = await import("@/lib/attack-tree.server");
+      // The next full sync removes the copy if this fails.
+      await cypher(deleteTreeStatements(data.id)).catch((e: unknown) =>
+        console.error("[attack-tree] graph copy not removed:", e),
+      );
+    }
     return { deleted: data.id };
   });
 
 const cveInput = z.object({ cve: z.string().regex(/^CVE-\d{4}-\d{4,}$/i) });
 
-/** Trees with a step that exploits one CVE: what a new KEV entry puts at risk. */
+export type TreeForCve = { id: string; name: string; productId: string; step: string };
+
+/** Trees with a step that exploits one CVE: what a new KEV entry puts at risk (graph query). */
 export const treesForCve = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator((input: z.input<typeof cveInput>) => cveInput.parse(input))
-  .handler(
-    async ({
-      data,
-    }): Promise<Status<{ id: string; name: string; productId: string; step: string }[]>> => {
-      const off =
-        await notConfigured<{ id: string; name: string; productId: string; step: string }[]>();
-      if (off) return off;
-      const { cypher, records } = await neo();
-      const [r] = await cypher([
-        {
-          statement: `MATCH (x:AttackNode)-[:EXPLOITS]->(:Vulnerability {id: $cve})
+  .handler(async ({ data }): Promise<{ graph: boolean; trees: TreeForCve[] }> => {
+    const { cypher, records, isNeo4jConfigured } = await neo();
+    if (!isNeo4jConfigured()) return { graph: false, trees: [] };
+    const [r] = await cypher([
+      {
+        statement: `MATCH (x:AttackNode)-[:EXPLOITS]->(:CVE {id: $cve})
           MATCH (t:AttackTree {id: x.treeId})
           RETURN t.id AS id, t.name AS name, t.productId AS productId, x.label AS step`,
-          parameters: { cve: data.cve.toUpperCase() },
-        },
-      ]);
-      return { configured: true, error: null, data: records(r) };
-    },
-  );
+        parameters: { cve: data.cve.toUpperCase() },
+      },
+    ]);
+    return { graph: true, trees: records<TreeForCve>(r) };
+  });
+
+async function audit(
+  admin: Awaited<ReturnType<typeof db>>,
+  actor: string,
+  action: string,
+  entityId: string,
+  diff: Record<string, unknown>,
+) {
+  const { error } = await admin.from("audit_log").insert({
+    actor,
+    action,
+    entity: "attack_trees",
+    entity_id: entityId,
+    diff: JSON.parse(JSON.stringify(diff)),
+  });
+  if (error) console.error("[attack-tree] audit log write failed:", error.message);
+}

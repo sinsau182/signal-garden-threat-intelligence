@@ -28,7 +28,7 @@ const nav = [
   { to: "/vulnerabilities", label: "Vulnerabilities", icon: Bug },
   { to: "/products", label: "Products & SBOM", icon: Boxes },
   { to: "/vehicle-logs", label: "Vehicle logs & IDS", icon: Car },
-  { to: "/attack-trees", label: "Attack trees", icon: GitFork },
+  { to: "/attack-trees", label: "Attack paths & trees", icon: GitFork },
   { to: "/psirt", label: "PSIRT", icon: ShieldAlert },
   { to: "/supply-chain", label: "Supply chain", icon: Truck },
   { to: "/compliance", label: "Compliance", icon: ShieldCheck },
@@ -36,6 +36,13 @@ const nav = [
   { to: "/integrations", label: "Integrations", icon: Plug },
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
+
+/**
+ * Pages left out of the menu for now. They still work at their URL; remove an entry here
+ * to show the page again.
+ */
+const HIDDEN_PAGES = new Set<string>(["/attack-trees"]);
+const shownNav = nav.filter((n) => !HIDDEN_PAGES.has(n.to));
 
 function ThemeToggle() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
@@ -91,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
         <nav className="flex-1 space-y-0.5 px-3">
-          {nav.map((n) => (
+          {shownNav.map((n) => (
             <Link
               key={n.to}
               to={n.to}
@@ -117,7 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
       <div className="min-w-0 flex-1">
         <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden">
-          {nav.map((n) => (
+          {shownNav.map((n) => (
             <Link
               key={n.to}
               to={n.to}

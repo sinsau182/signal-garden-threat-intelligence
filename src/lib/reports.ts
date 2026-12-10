@@ -12,9 +12,13 @@ import {
   feasibility,
   FEASIBILITY_LABEL,
   NODE_KIND_LABEL,
+  POTENTIAL_FACTORS,
   R155_THREATS,
   type AttackTree,
+  type Feasibility,
+  type PotentialFactor,
 } from "@/lib/attack-tree";
+import { stepFeasibilityOf, type RatedPath } from "@/lib/attack-path";
 
 export type Cell = string | number | boolean | null;
 export type ReportTable = { name: string; head: string[]; rows: Cell[][] };
@@ -35,7 +39,7 @@ export type Report = {
   sections: ReportSection[];
 };
 
-export type ReportFinding = Finding & { live?: boolean; origin?: "sbom" | "seed" };
+export type ReportFinding = Finding & { live?: boolean };
 
 const productName = (id: string) => products.find((p) => p.id === id)?.name ?? id;
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
@@ -74,7 +78,7 @@ function findingsTable(list: readonly ReportFinding[], name = "Findings"): Repor
         f.fix,
         f.status,
         f.sla,
-        f.origin === "sbom" ? "SBOM" : "seed data",
+        "SBOM",
       ]),
   };
 }
@@ -147,6 +151,8 @@ function complianceSummaryTable(reqs: readonly AssessedRequirement[]): ReportTab
 export type ReportInput = {
   findings: readonly ReportFinding[];
   requirements: readonly AssessedRequirement[];
+  /** Each product's latest SBOM; products without one are reported as such. */
+  sboms?: readonly { product_id: string; release: string; component_count: number }[];
   feeds?: readonly {
     id: string;
     name: string;
@@ -212,6 +218,7 @@ export const REPORT_TYPES = [
 export type ReportTypeId = (typeof REPORT_TYPES)[number]["id"];
 
 export function buildReport(type: ReportTypeId, input: ReportInput): Report {
+  const sbomOf = (id: string) => input.sboms?.find((x) => x.product_id === id);
   const meta = REPORT_TYPES.find((r) => r.id === type)!;
   const now = input.now ?? new Date();
   const base = {
@@ -270,7 +277,7 @@ export function buildReport(type: ReportTypeId, input: ReportInput): Report {
           {
             heading: "Method",
             text: [
-              "Components come from each product's latest SBOM (seed inventory where no SBOM is filed yet) and are matched against OSV.dev and NVD.",
+              "Components come from each product's latest SBOM and are matched against OSV.dev; scores come from NVD, EPSS and CISA KEV. Products without an SBOM have no findings.",
               "Risk score = CVSS × (1 + EPSS) × KEV factor 1.5 × exposure × actor factor 1.3 × reachability, normalised to 0-100.",
               "Bands: critical ≥ 70, high ≥ 45, medium ≥ 20, low below.",
             ],
@@ -330,12 +337,12 @@ export function buildReport(type: ReportTypeId, input: ReportInput): Report {
             heading: "Products",
             table: {
               name: "Products",
-              head: ["Product", "Type", "Firmware", "Components", "Open findings", "KEV"],
+              head: ["Product", "Type", "SBOM release", "Components", "Open findings", "KEV"],
               rows: products.map((p) => [
                 p.name,
                 p.type,
-                p.firmware,
-                p.components,
+                sbomOf(p.id)?.release ?? "no SBOM",
+                sbomOf(p.id)?.component_count ?? "no SBOM",
                 fs.filter((f) => f.product === p.id).length,
                 fs.filter((f) => f.product === p.id && f.kev).length,
               ]),
@@ -475,6 +482,80 @@ export function attackTreeReport(tree: AttackTree, generatedBy: string | null = 
             n.cve ?? "",
             n.technique ?? "",
             n.note ?? "",
+          ]),
+        },
+      },
+    ],
+  };
+}
+
+/**
+ * One attack path for the TARA report (design document 5.6.4: "export the path to the TARA
+ * report"; ISO/SAE 21434 15.6 attack path analysis, 15.7 feasibility, 15.8 risk value).
+ */
+export function attackPathReport(p: RatedPath, generatedBy: string | null = null): Report {
+  const fz = (f: Feasibility | null) => (f ? FEASIBILITY_LABEL[f] : "unrated");
+  const factor = (k: PotentialFactor, code: string) => {
+    const o = (POTENTIAL_FACTORS[k].options as readonly (readonly [string, string, number])[]).find(
+      (x) => x[0] === code,
+    );
+    return o ? `${o[1]} (${o[2]})` : code;
+  };
+  return {
+    id: "attack-path",
+    title: `Attack path: ${p.entry.name} → ${p.target.name}`,
+    subtitle: `${p.id} · ${p.status}${p.decidedBy ? ` by ${p.decidedBy}` : ""}`,
+    references: [
+      "ISO/SAE 21434 15.6 (WP-15-05)",
+      "ISO/SAE 21434 15.7 (WP-15-06)",
+      "ISO/SAE 21434 15.8 (WP-15-07)",
+    ],
+    generatedAt: new Date().toISOString(),
+    generatedBy,
+    sections: [
+      {
+        heading: "Result",
+        facts: [
+          ["Entry point", `${p.entry.name} (${p.entry.exposure})`],
+          ["Target asset", p.target.name],
+          ["Damage scenario", p.target.damageScenario],
+          ["Impact", p.target.impact],
+          ["Path feasibility", fz(p.feasibility)],
+          ["Risk value (1-5)", p.risk === null ? "unrated" : String(p.risk)],
+          ["Threat scenario", p.threatScenario ?? ""],
+          ["Owner", p.owner ?? ""],
+          ["Reassessment needed", p.reassess ? "yes" : "no"],
+        ],
+      },
+      {
+        heading: "Steps",
+        table: {
+          name: "Steps",
+          head: [
+            "#",
+            "Location",
+            "Status",
+            "Technique",
+            "Enabling vulnerabilities",
+            ...(Object.keys(POTENTIAL_FACTORS) as PotentialFactor[]).map(
+              (k) => POTENTIAL_FACTORS[k].label,
+            ),
+            "Step feasibility",
+            "IDS rule",
+            "Note",
+          ],
+          rows: p.steps.map((s, i) => [
+            i + 1,
+            s.location,
+            p.stepStatuses[i] ?? "",
+            s.technique ?? "",
+            s.cves.map((c) => `${c.id}${c.kev ? " (KEV)" : ""}`).join(", "),
+            ...(Object.keys(POTENTIAL_FACTORS) as PotentialFactor[]).map((k) =>
+              factor(k, s.potential[k]),
+            ),
+            fz(stepFeasibilityOf(s)),
+            s.idsRule ?? "none",
+            s.note ?? "",
           ]),
         },
       },

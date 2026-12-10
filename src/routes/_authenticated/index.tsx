@@ -14,6 +14,8 @@ import {
 } from "recharts";
 import { band, cases, craReadiness, products, riskScore, riskTrend, suppliers } from "@/lib/data";
 import { useFindings } from "@/hooks/use-findings";
+import { useLatestSboms } from "@/hooks/use-product-sboms";
+import { productStats } from "@/lib/findings";
 import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { Bar, DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 
@@ -42,6 +44,7 @@ const tip = {
 
 function Home() {
   const { findings } = useFindings();
+  const { byProduct } = useLatestSboms();
   const ranked = [...findings]
     .map((f) => ({ ...f, score: riskScore(f) }))
     .sort((a, b) => b.score - a.score);
@@ -57,8 +60,8 @@ function Home() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat
           label="Open findings"
-          value={products.reduce((s, p) => s + p.open, 0)}
-          hint="across 4 products"
+          value={findings.length}
+          hint={`across ${byProduct.size} of ${products.length} products with an SBOM`}
         />
         <Stat
           label="Known exploited"
@@ -134,47 +137,60 @@ function Home() {
           </Link>
         }
       >
-        <DataTable head={["Score", "CVE", "Component", "Product", "Why", "Fix", "SLA"]}>
-          {ranked.slice(0, 6).map((f) => (
-            <tr key={f.cve + f.product}>
-              <td>
-                <SevBadge sev={band(f.score)}>{f.score}</SevBadge>
-              </td>
-              <td className="font-mono text-xs text-primary">{f.cve}</td>
-              <td className="font-mono text-xs">
-                {f.component}@{f.version}
-              </td>
-              <td className="text-xs">{products.find((p) => p.id === f.product)?.name}</td>
-              <td className="space-x-1">
-                {f.kev && <Tag tone="critical">KEV</Tag>}
-                {f.actor && <Tag tone="intel">actor</Tag>}
-                <Tag>EPSS {(f.epss * 100).toFixed(0)}%</Tag>
-              </td>
-              <td className="font-mono text-xs text-ok">{f.fix}</td>
-              <td className={f.sla < 0 ? "font-mono text-xs text-critical" : "font-mono text-xs"}>
-                {f.sla < 0 ? `${-f.sla}d over` : `${f.sla}d`}
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+        {ranked.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No findings yet. Upload an SBOM on a product page to match its components against the
+            feeds.
+          </p>
+        ) : (
+          <DataTable head={["Score", "CVE", "Component", "Product", "Why", "Fix", "SLA"]}>
+            {ranked.slice(0, 6).map((f) => (
+              <tr key={f.cve + f.product}>
+                <td>
+                  <SevBadge sev={band(f.score)}>{f.score}</SevBadge>
+                </td>
+                <td className="font-mono text-xs text-primary">{f.cve}</td>
+                <td className="font-mono text-xs">
+                  {f.component}@{f.version}
+                </td>
+                <td className="text-xs">{products.find((p) => p.id === f.product)?.name}</td>
+                <td className="space-x-1">
+                  {f.kev && <Tag tone="critical">KEV</Tag>}
+                  {f.actor && <Tag tone="intel">actor</Tag>}
+                  <Tag>EPSS {(f.epss * 100).toFixed(0)}%</Tag>
+                </td>
+                <td className="font-mono text-xs text-ok">{f.fix}</td>
+                <td className={f.sla < 0 ? "font-mono text-xs text-critical" : "font-mono text-xs"}>
+                  {f.sla < 0 ? `${-f.sla}d over` : `${f.sla}d`}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
+        )}
       </Panel>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Panel title="Fleet map · product risk">
           <div className="space-y-3">
-            {products.map((p) => (
-              <Link key={p.id} to="/products/$id" params={{ id: p.id }} className="block">
-                <div className="flex justify-between text-sm">
-                  <span>{p.name}</span>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {p.open} open · {p.kev} KEV · risk {p.risk}
-                  </span>
-                </div>
-                <div className="mt-1">
-                  <Bar value={p.risk} tone={p.risk > 75 ? "critical" : "primary"} />
-                </div>
-              </Link>
-            ))}
+            {products.map((p) => {
+              const st = productStats(findings, p.id, riskScore);
+              const risk = st.risk ?? 0;
+              return (
+                <Link key={p.id} to="/products/$id" params={{ id: p.id }} className="block">
+                  <div className="flex justify-between text-sm">
+                    <span>{p.name}</span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {byProduct.has(p.id)
+                        ? `${st.open} open · ${st.kev} KEV · risk ${st.risk ?? "none"}`
+                        : "no SBOM yet"}
+                    </span>
+                  </div>
+                  <div className="mt-1">
+                    <Bar value={risk} tone={risk > 75 ? "critical" : "primary"} />
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </Panel>
         <Panel title="Supply chain · suppliers needing attention">

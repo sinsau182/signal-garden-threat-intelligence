@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   extractCves,
   feedItems,
+  mergeAttackItems,
   parseAttackBundle,
   parseCsafChanges,
   parseCsafDocument,
@@ -209,6 +210,128 @@ describe("feed payloads", () => {
       ["G0082", "actor"],
     ]);
     expect(items[0]!.data?.["tactics"]).toEqual(["lateral-movement"]);
+  });
+
+  it("ATT&CK STIX: CVEs a group exploits, from its text, relationships and campaigns", () => {
+    const ref = (id: string) => [{ source_name: "mitre-attack", external_id: id }];
+    const items = parseAttackBundle(
+      {
+        objects: [
+          {
+            type: "intrusion-set",
+            id: "intrusion-set--g",
+            name: "APT41",
+            description: "APT41 exploited CVE-2019-19781 in 2020.",
+            external_references: ref("G0096"),
+          },
+          {
+            type: "relationship",
+            id: "r1",
+            relationship_type: "uses",
+            source_ref: "intrusion-set--g",
+            target_ref: "malware--m",
+            description: "used against cve-2021-44228",
+          },
+          { type: "campaign", id: "campaign--c", description: "Exploited CVE-2023-0001." },
+          {
+            type: "relationship",
+            id: "r2",
+            relationship_type: "attributed-to",
+            source_ref: "campaign--c",
+            target_ref: "intrusion-set--g",
+          },
+          {
+            type: "relationship",
+            id: "r3",
+            relationship_type: "uses",
+            source_ref: "campaign--c",
+            target_ref: "attack-pattern--x",
+            description: "via CVE-2023-0002",
+          },
+          {
+            type: "relationship",
+            id: "r4",
+            relationship_type: "uses",
+            source_ref: "intrusion-set--g",
+            target_ref: "attack-pattern--x",
+            description: "CVE-2000-0001",
+            revoked: true,
+          },
+        ],
+      },
+      "enterprise",
+    );
+    expect(items[0]!.cves).toEqual([
+      "CVE-2019-19781",
+      "CVE-2021-44228",
+      "CVE-2023-0001",
+      "CVE-2023-0002",
+    ]);
+  });
+
+  it("merges one ATT&CK group across matrices", () => {
+    const item = (matrix: string, uses: string[], cves: string[]) => ({
+      source: "attack",
+      id: "G0034",
+      kind: "actor" as const,
+      title: "G0034 Sandworm Team",
+      url: null,
+      published: null,
+      cves,
+      severity: null,
+      summary: null,
+      data: { matrix, uses, tactics: [], aliases: ["Sandworm"], platforms: [] },
+    });
+    const [m, ...rest] = mergeAttackItems([
+      item("ics", ["T0866"], []),
+      item("enterprise", ["T1190"], ["CVE-2014-4114"]),
+    ]);
+    expect(rest).toEqual([]);
+    expect(m!.cves).toEqual(["CVE-2014-4114"]);
+    expect(m!.data?.["uses"]).toEqual(["T0866", "T1190"]);
+    expect(m!.data?.["matrices"]).toEqual(["ics", "enterprise"]);
+  });
+
+  it("ATT&CK STIX keeps which techniques a group uses", () => {
+    const ref = (id: string) => [{ source_name: "mitre-attack", external_id: id }];
+    const rel = (src: string, dst: string, extra: Record<string, unknown> = {}) => ({
+      type: "relationship",
+      id: `relationship--${src}-${dst}`,
+      relationship_type: "uses",
+      source_ref: src,
+      target_ref: dst,
+      ...extra,
+    });
+    const items = parseAttackBundle(
+      {
+        objects: [
+          rel("intrusion-set--g", "attack-pattern--t1"),
+          rel("intrusion-set--g", "attack-pattern--t1"),
+          rel("intrusion-set--g", "attack-pattern--old"),
+          rel("intrusion-set--g", "attack-pattern--t2", { revoked: true }),
+          rel("intrusion-set--g", "malware--m"),
+          {
+            type: "intrusion-set",
+            id: "intrusion-set--g",
+            name: "APT38",
+            external_references: ref("G0082"),
+          },
+          { type: "attack-pattern", id: "attack-pattern--t1", external_references: ref("T0866") },
+          { type: "attack-pattern", id: "attack-pattern--t2", external_references: ref("T0867") },
+          {
+            type: "attack-pattern",
+            id: "attack-pattern--old",
+            external_references: ref("T0000"),
+            revoked: true,
+          },
+        ],
+      },
+      "ics",
+    );
+    const actor = items.find((i) => i.id === "G0082")!;
+    expect(actor.data?.["uses"]).toEqual(["T0866"]);
+    expect(actor.data).not.toHaveProperty("stixId");
+    expect(items.find((i) => i.id === "T0866")!.data).not.toHaveProperty("uses");
   });
 
   it("MISP manifest sorts by timestamp", () => {

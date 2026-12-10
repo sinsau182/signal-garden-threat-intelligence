@@ -11,8 +11,15 @@
 - [ ] More ingestion adapters (ATT&CK STIX, abuse.ch, CISA ICS)
 - [ ] Keyed feeds (NVD key, OTX, GreyNoise, GitHub, VirusTotal, Shodan) — waiting on API keys
 - [x] SBOM upload (UI and CI API), CycloneDX/SPDX JSON parsing, NTIA quality checks, release diff, OSV matching by PURL, findings from SBOMs
-- [x] Priority rules (design 5.3.2): KEV and EPSS > 0.35 flag findings high priority, with the reason shown; ASIL, exploit-reachability and attack-path rules wait on data
+- [x] Priority rules (design 5.3.2): KEV and EPSS > 0.35 flag findings high priority, with the reason shown; plus public exploit on a reachable ECU, ASIL C/D ECU, and attack path risk 4-5 (all five doc rules)
 - [x] Affected products for a CVE (design 5.3.1, FR-VX-01): search a CVE or GHSA id across every uploaded SBOM, current and older releases
+- [x] Neo4j graph to the design model (6.1, 6.4): Vehicle/ECU/Firmware/Component/CVE, interfaces, networks, routing, TARA assets, ThreatActor/Technique; rebuilt from PostgreSQL after feed runs; React Flow views
+- [x] Relationship graph (Threat Intel › Graph, parity with the reference PSOC): search, node legend with counts, quick seeds, graph around one node; Product, Vehicle, ECU, Component, Supplier, CVE, Actor, Attack technique, Regulation
+- [x] Threat actor -> CVE links from MITRE ATT&CK Enterprise (group, relationship and campaign text)
+- [x] Vehicle topology config (5.2.1): `config/vehicle-topology.json`
+- [x] Attack paths (5.6): generation over the topology, step feasibility and path risk, accept/reject/edit, reassessment flag, report export
+- [x] Attack trees drawn as a real top-down tree (React Flow), stored in PostgreSQL and projected to Neo4j
+- [ ] Attack paths: REST API, IDS "observed" status, PSIRT case / reassessment task actions, Auto-ISAC techniques
 - [ ] SBOM: CPE matching via NVD, XML/tag-value/SPDX 3.0/Yocto/spreadsheet formats, manual corrections with approval, merging sources, product registry in the database
 - [x] Very detailed proposal document
 - [x] Plan: add Stack, Actors, User flows, Data flow, Sequence sections

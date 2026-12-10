@@ -17,6 +17,7 @@ Commits to `main` sync back to Lovable, so keep `main` buildable.
 | Ingestion        | `src/lib/feeds.server.ts`             | Feed adapters that upsert into the `cves` table, recorded in `feed_runs`.              |
 | Scheduled run    | `src/routes/api/public/cron/feeds.ts` | Cron endpoint protected by `LOVABLE_CRON_SECRET`.                                      |
 | SBOMs            | `src/lib/sbom*.ts`                    | CycloneDX/SPDX parsing, NTIA checks, OSV matching. CI upload at `/api/public/sbom`.    |
+| Fleet & IDS      | `src/lib/fleet*.ts`                   | Vehicle state and IDS events from fleet backends at `/api/public/fleet`.               |
 | Feed catalog     | `config/threat-feeds.json`            | Master list of feeds with on/off switches. Loaded only via `src/lib/feed-registry.ts`. |
 | Database         | `drizzle/migrations/`                 | Supabase Postgres, reached only by server code.                                        |
 | Sign-in          | `src/lib/auth/`, `infra/keycloak/`    | Keycloak (OIDC) with a server-side session cookie.                                     |
@@ -49,6 +50,33 @@ but not rewrite or delete them. Components are checked against the NTIA minimum 
 document 5.2.5) and matched against OSV.dev by package URL on upload, then again on the `osv`
 feed's cadence. Components with only a CPE are not matched yet. Not built yet: XML, tag-value,
 SPDX 3.0, Yocto and spreadsheet formats, manual corrections with approval, merging sources.
+
+### Fleet telemetry and IDS events
+
+Fleet backends post each vehicle's latest state and its intrusion detection (IDS) security
+events to `/api/public/fleet` (UNECE R155 7.2.2.4). The contract is
+`contracts/fleet-ingest.openapi.yaml`. The **Vehicle logs & IDS** page re-reads it every 2 seconds.
+
+```sh
+curl --fail-with-body -X POST "$APP_BASE_URL/api/public/fleet" \
+  -H "x-api-key: $VSOC_FLEET_API_KEY" -H 'content-type: application/json' \
+  -d '{"vehicles":[...],"securityEvents":[...]}'
+```
+
+Each event names an ECU, and optionally a network and interface, from `config/vehicle-topology.json`.
+Events that do not fit the topology are returned in `rejected`; the rest of the batch is stored.
+The product the ECU runs is resolved on ingest, so an event links to that product's SBOM.
+Events are append-only and deduplicated by `eventId`, so senders can retry safely.
+Vehicle state is overwritten by each batch; a vehicle is shown offline after 10 seconds.
+
+| Status | Meaning                                                      |
+| ------ | ------------------------------------------------------------ |
+| 200    | Filed. Items that failed validation are listed in `rejected` |
+| 400    | Not JSON, or not the `FleetBatch` shape. Nothing stored      |
+| 401    | Missing or wrong key                                         |
+| 500    | Storage failed. Retry the same batch                         |
+
+A simulated fleet with an on-board IDS lives in the `grpc-demo` project (`vsoc-bridge.js`).
 
 ### Feed ingestion
 

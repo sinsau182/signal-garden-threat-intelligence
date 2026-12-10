@@ -29,6 +29,20 @@
       "when": 1796990400000,
       "tag": "0003_intel_compliance",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797336000000,
+      "tag": "0004_tara_graph",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797422400000,
+      "tag": "0005_fleet_ids",
+      "breakpoints": true
     }
   ]
 }

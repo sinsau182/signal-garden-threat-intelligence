@@ -22,7 +22,13 @@ export const Route = createFileRoute("/api/public/cron/feeds")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { runFeeds } = await import("@/lib/feeds.server");
         const results = await runFeeds(supabaseAdmin, wanted, { dueOnly: body.due === true });
-        return Response.json({ results });
+        // Rebuild the Neo4j threat graph when any feed brought in data (no-op without Neo4j).
+        let graph = null;
+        if (results.some((r) => r.ok && !r.skipped)) {
+          const { syncThreatGraph } = await import("@/lib/threat-graph.server");
+          graph = await syncThreatGraph(supabaseAdmin);
+        }
+        return Response.json({ results, graph });
       },
     },
   },

@@ -8,6 +8,7 @@
  */
 import {
   feedItems,
+  mergeAttackItems,
   parseAttackBundle,
   parseCsafChanges,
   parseCsafDocument,
@@ -228,21 +229,27 @@ export const INTEL_FEEDS: Record<string, IntelFeed> = {
   attack: {
     id: "attack",
     probe: "https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json",
-    // ICS and Mobile matrices: the ones that model vehicles, ECUs and head units. The
-    // Enterprise bundle (~45 MB) exceeds what a hosted function may hold in memory.
-    fetch: () =>
-      allOf(
-        (["ics", "mobile"] as const).map(
-          (m) => async () =>
-            parseAttackBundle(
-              await fetchJson(
-                "ATT&CK",
-                `https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/${m}-attack/${m}-attack.json`,
-                undefined,
-                60_000,
+    // ICS and Mobile model vehicles, ECUs and head units; Enterprise is the only matrix
+    // whose groups cite the CVEs they exploit (threat actor graph). Enterprise is ~55 MB:
+    // fine on the vSOC server, set VSOC_ATTACK_ENTERPRISE=0 where memory is tight.
+    fetch: async () =>
+      mergeAttackItems(
+        await allOf(
+          (process.env["VSOC_ATTACK_ENTERPRISE"] === "0"
+            ? (["ics", "mobile"] as const)
+            : (["ics", "mobile", "enterprise"] as const)
+          ).map(
+            (m) => async () =>
+              parseAttackBundle(
+                await fetchJson(
+                  "ATT&CK",
+                  `https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/${m}-attack/${m}-attack.json`,
+                  undefined,
+                  120_000,
+                ),
+                m,
               ),
-              m,
-            ),
+          ),
         ),
       ),
   },

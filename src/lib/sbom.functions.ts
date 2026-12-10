@@ -52,6 +52,31 @@ export const listSboms = createServerFn({ method: "GET" })
     return rows as unknown as SbomSummary[];
   });
 
+export type LatestSbom = {
+  product_id: string;
+  release: string;
+  component_count: number;
+  uploaded_at: string;
+};
+
+/** Each product's newest SBOM: the one its findings and counts come from. */
+export const listLatestSboms = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async (): Promise<LatestSbom[]> => {
+    const { data: rows, error } = await (
+      await db()
+    )
+      .from("sboms" as never)
+      .select("product_id, release, component_count, uploaded_at")
+      .order("uploaded_at", { ascending: false })
+      .limit(1000);
+    if (error) throw new Error(`Could not load SBOMs: ${error.message}`);
+    const latest = new Map<string, LatestSbom>();
+    for (const r of rows as unknown as LatestSbom[])
+      if (!latest.has(r.product_id)) latest.set(r.product_id, r);
+    return [...latest.values()];
+  });
+
 const idInput = z.object({ id: z.string().uuid() });
 
 export type SbomComponentRow = {
@@ -172,7 +197,12 @@ const uploadInput = z.object({
 });
 
 export type UploadResult =
-  | { ok: true; filed: import("@/lib/sbom.server").FiledSbom }
+  | {
+      ok: true;
+      filed: import("@/lib/sbom.server").FiledSbom;
+      /** Set when the threat graph could not be refreshed after filing. */
+      graphError: string | null;
+    }
   | { ok: false; error: string; issues: SbomIssue[] };
 
 /** File an SBOM for a product release and match it against OSV.dev. */
@@ -198,7 +228,9 @@ export const uploadSbom = createServerFn({ method: "POST" })
           match: filed.match,
         },
       );
-      return { ok: true, filed };
+      // Refresh the graph so the ATT&CK and Graph tabs show the new SBOM straight away.
+      const graphError = filed.duplicate ? null : await refreshGraph(admin);
+      return { ok: true, filed, graphError };
     } catch (e) {
       if (e instanceof SbomRejectedError) {
         await audit(admin, context.user.id, "sbom.reject", null, {
@@ -222,8 +254,14 @@ export const rematchSbom = createServerFn({ method: "POST" })
     const { matchSbom } = await import("@/lib/sbom.server");
     const result = await matchSbom(admin, data.id);
     await audit(admin, context.user.id, "sbom.rematch", data.id, { result });
-    return result;
+    const graphError = result.status === "ok" ? await refreshGraph(admin) : null;
+    return { ...result, graphError };
   });
+
+async function refreshGraph(admin: Awaited<ReturnType<typeof db>>) {
+  const { refreshThreatGraph } = await import("@/lib/threat-graph.server");
+  return refreshThreatGraph(admin);
+}
 
 async function audit(
   admin: Awaited<ReturnType<typeof db>>,
@@ -255,6 +293,12 @@ export type AffectedResult = {
   rows: import("@/lib/affected").AffectedRow[];
   /** Set when more matches exist than were read. */
   truncated: boolean;
+  /**
+   * Vehicles, ECUs and firmware the vulnerability reaches, from the graph (design document
+   * 6.1 affected-product query). Null when Neo4j is not configured or could not be read.
+   */
+  vehicles: { model: string; variant: string; ecus: string[]; firmware: string[] }[] | null;
+  graphError: string | null;
 };
 
 /** Most match rows read for one advisory. */
@@ -263,7 +307,6 @@ const AFFECTED_LIMIT = 2000;
 /**
  * Every product release whose SBOM contains a component affected by one advisory
  * (design document 5.3.1, FR-VX-01). Accepts a CVE id or an OSV/GHSA advisory id.
- * Products without an SBOM yet are answered from seed data, marked as such.
  */
 export const findAffected = createServerFn({ method: "GET" })
   .middleware([requireAuth])
@@ -274,7 +317,6 @@ export const findAffected = createServerFn({ method: "GET" })
     if (!id) throw new Error("Enter a CVE id such as CVE-2021-44228, or an OSV/GHSA id");
     const admin = await db();
     const { latestSbomIds } = await import("@/lib/sbom.server");
-    const { findings: seed } = await import("@/lib/data");
 
     // `id` matches ADVISORY_ID_RE, so it cannot break out of the `or` filter.
     const [matches, latest, intel] = await Promise.all([
@@ -327,24 +369,25 @@ export const findAffected = createServerFn({ method: "GET" })
           purl: m.sbom_components?.purl ?? null,
           fixed: m.fixed,
           advisory: m.advisory_id,
-          origin: "sbom" as const,
         },
       ];
     });
-    // Seed inventory stands in only for products that have no SBOM yet.
-    for (const f of seed) {
-      if (f.cve !== id || latest.has(f.product)) continue;
-      rows.push({
-        product: f.product,
-        release: "seed data",
-        latest: true,
-        component: f.component,
-        version: f.version,
-        purl: null,
-        fixed: f.fix,
-        advisory: f.cve,
-        origin: "seed",
-      });
+    let vehicles: AffectedResult["vehicles"] = null;
+    let graphError: string | null = null;
+    const { cypher, isNeo4jConfigured } = await import("@/lib/neo4j.server");
+    if (isNeo4jConfigured()) {
+      const { AFFECTED_VEHICLES_QUERY } = await import("@/lib/threat-graph");
+      try {
+        const [r] = await cypher([
+          { statement: AFFECTED_VEHICLES_QUERY, parameters: { cveId: id } },
+        ]);
+        vehicles = (r?.rows ?? []).map((x) => {
+          const [model, variant, ecus, firmware] = x as [string, string, string[], string[]];
+          return { model, variant, ecus, firmware };
+        });
+      } catch (e) {
+        graphError = e instanceof Error ? e.message : String(e);
+      }
     }
-    return { id, intel: intel.data ?? null, rows, truncated };
+    return { id, intel: intel.data ?? null, rows, truncated, vehicles, graphError };
   });

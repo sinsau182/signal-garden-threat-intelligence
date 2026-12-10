@@ -37,7 +37,10 @@ export function neo4jConfig(env: Record<string, string | undefined> = process.en
 export const isNeo4jConfigured = () => neo4jConfig() !== null;
 
 /** Run statements in one transaction and return one result per statement. */
-export async function cypher(statements: readonly Statement[]): Promise<CypherResult[]> {
+export async function cypher(
+  statements: readonly Statement[],
+  timeoutMs = 20_000,
+): Promise<CypherResult[]> {
   const cfg = neo4jConfig();
   if (!cfg) throw new Neo4jNotConfiguredError();
   const res = await fetchWithTimeout(
@@ -53,7 +56,7 @@ export async function cypher(statements: readonly Statement[]): Promise<CypherRe
         statements: statements.map((s) => ({ ...s, resultDataContents: ["row"] })),
       }),
     },
-    20_000,
+    timeoutMs,
   );
   if (res.status === 401) throw new Error("Neo4j rejected the credentials (HTTP 401)");
   if (!res.ok) throw new Error(`Neo4j HTTP ${res.status}`);

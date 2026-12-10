@@ -18,6 +18,7 @@ import {
 } from "@/lib/export";
 import { getFeedStatus } from "@/lib/intel.functions";
 import { useFindings } from "@/hooks/use-findings";
+import { useLatestSboms } from "@/hooks/use-product-sboms";
 import { useRequirements } from "@/hooks/use-requirements";
 import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { PageHeader, Panel, Tag } from "@/components/vsoc/ui";
@@ -43,6 +44,7 @@ function Reports() {
   const { user } = useRouteContext({ from: "/_authenticated" });
   const { findings, isLoading } = useFindings();
   const { reqs } = useRequirements();
+  const { byProduct } = useLatestSboms();
   const feeds = useQuery({
     queryKey: ["feed-status"],
     queryFn: () => getFeedStatus(),
@@ -67,6 +69,7 @@ function Reports() {
         buildReport(type, {
           findings,
           requirements: reqs,
+          sboms: [...byProduct.values()],
           feeds: (feeds.data?.feeds ?? []).map((f) => ({
             id: f.id,
             name: f.name,
