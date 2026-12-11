@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xNexus portal architecture</title>
+<meta name="claude:search" content="A technical write-up of how a web security portal's frontend and API surface are built, recovered from its shipped JavaScript and recorded browser traffic. Readers scan a system diagram, a sign-in sequence diagram, a table of backend services and endpoints, and a map of app modules. It reads like an architecture review or reverse-engineering report, set on a stone ground with black type and a brick accent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an architecture review read by engineers, dense and exact
+   IDEA a planning-office drawing set: ruled sheets, one red line for what matters
+   PICTURE the system drawing: browser, same-origin edge, eight inferred services
+   COLOUR stone ground, white sheets, black ink, brick for the token path and gateway
+   TYPE Schibsted Grotesk 800 for titles, Schibsted Grotesk for text
+   LAYOUT title and finding over full-width drawing; phone stacks, drawings scroll sideways */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#ece8e2);--soft:light-dark(#55504a,#a9a29a);--panel:light-dark(#fff,#221f1c);--rule:light-dark(#cdc8c0,#3a3530);--brick:light-dark(#c8371e,#ff6a4d);--tint:light-dark(#f4f1ec,#1d1a17)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,50px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;max-width:20ch}
+h2{font-weight:800;font-size:clamp(22px,2.6vw,30px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:62ch}
+.note{font-size:14px;color:var(--soft);border-left:3px solid var(--brick);padding:6px 0 6px 12px;margin:0 0 22px;max-width:80ch}
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:2px solid var(--ink)}
+.figs div{padding:12px 0 10px;border-bottom:1px solid var(--rule)}
+.figs div:nth-child(odd){padding-right:16px}
+.figs b{display:block;font-size:clamp(30px,3.6vw,42px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.figs span{font-size:14px;color:var(--soft)}
+.sheet{background:var(--panel);border:1px solid var(--rule);padding:clamp(14px,2vw,24px);margin-top:24px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:80ch}
+.scroll{overflow-x:auto}
+.scroll svg{display:block;width:100%;height:auto}
+.ov{min-width:860px}
+.sq{min-width:720px}
+svg text{font-family:"Schibsted Grotesk",system-ui,sans-serif;fill:currentColor}
+nav.toc{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav.toc .wrap{display:flex;gap:6px 22px;overflow-x:auto;padding:10px max(5vw,16px);font-size:15px;font-weight:500}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--brick);outline:none}
+@media(max-width:900px){nav.toc{position:static}}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border:1px solid currentColor;border-radius:3px;margin-right:6px;vertical-align:1px;white-space:nowrap}
+.tO{color:var(--ink)}.tI{color:var(--brick)}.tU{color:var(--soft)}
+ul.facts{list-style:none;padding:0;margin:12px 0 0;max-width:86ch}
+ul.facts li{padding:8px 0;border-top:1px solid var(--rule)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--soft);font-weight:500;border-bottom:2px solid var(--ink);padding:8px 10px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:10px 10px 10px 0;vertical-align:top}
+td code,li code,p code{font-size:13.5px;overflow-wrap:anywhere}
+.svc{font-weight:700;white-space:nowrap}
+.bar{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.bar i{display:block;height:10px;background:var(--brick);min-width:3px}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px;margin-top:18px}
+.mod{background:var(--panel);border:1px solid var(--rule);padding:14px 16px}
+.mod p{font-size:14px;color:var(--soft);margin:0}
+.mod code{font-size:13px;color:var(--ink)}
+.layers{display:grid;gap:0;margin-top:12px}
+.layer{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:12px;padding:12px 14px;background:var(--panel);border:1px solid var(--rule);border-top:0}
+.layer:first-child{border-top:1px solid var(--rule)}
+.layer b{font-size:15px}
+.layer span{font-size:15px;color:var(--soft)}
+.layer.hot{border-left:4px solid var(--brick)}
+.code{position:relative;background:var(--tint);border:1px solid var(--rule);margin-top:12px}
+.code pre{margin:0;padding:14px 16px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto}
+.copy{position:absolute;top:8px;right:8px;font:500 14px "Schibsted Grotesk",sans-serif;min-height:36px;padding:0 14px;background:var(--panel);color:var(--ink);border:1px solid var(--rule);cursor:pointer}
+.copy:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+.gap{margin-top:clamp(28px,4vw,48px)}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:760px){.head,.two{grid-template-columns:minmax(0,1fr)}.layer{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--soft)}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <p class="note">Recovered from the shipped JavaScript and one recorded dashboard load of the staging portal <code>portal-stg.xnexus.vicone.com</code>, build v1.33, on 11 December 2026. Analysed with REA. This is an outside reading, not vendor documentation.</p>
+  <div class="head">
+   <div>
+    <h1>xNexus is one React app over a path-routed gateway of eight services</h1>
+    <p class="lede">Every screen talks to the same origin through <code>/internal/uic/&lt;service&gt;/api/vN</code>. A session token copied from a response header into browser storage authorises every call.</p>
+   </div>
+   <div class="figs" aria-label="Key figures">
+    <div><b>71</b><span>API paths in the bundle</span></div>
+    <div><b>8</b><span>backend services by path</span></div>
+    <div><b>~50</b><span>page routes</span></div>
+    <div><b>48</b><span>JavaScript chunks loaded</span></div>
+   </div>
+  </div>
+
+  <div class="sheet">
+   <figure>
+    <div class="scroll">
+     <svg class="ov" viewBox="0 0 1000 430" role="img" aria-label="System overview: the browser app loads assets and calls a same-origin gateway with token headers; the gateway routes by path to eight backend services.">
+      <defs>
+       <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+       <marker id="arb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--brick)"/></marker>
+      </defs>
+      <g fill="none" stroke="var(--rule)" stroke-width="1.5">
+       <rect x="10" y="20" width="300" height="400" fill="var(--tint)"/>
+       <rect x="370" y="20" width="230" height="400" fill="var(--tint)"/>
+       <rect x="660" y="20" width="330" height="400" fill="var(--tint)" stroke-dasharray="6 5"/>
+      </g>
+      <g font-size="15" font-weight="700">
+       <text x="26" y="46">Browser: React SPA</text>
+       <text x="386" y="46">Same origin</text>
+       <text x="676" y="46">Backend services (inferred)</text>
+      </g>
+      <g fill="var(--panel)" stroke="currentColor" stroke-width="1.3">
+       <rect x="30" y="66" width="260" height="50"/><rect x="30" y="140" width="260" height="50"/><rect x="30" y="214" width="260" height="50"/>
+       <rect x="30" y="288" width="260" height="50" stroke="var(--brick)" stroke-width="2"/><rect x="30" y="358" width="260" height="50"/>
+       <rect x="385" y="66" width="200" height="56"/><rect x="385" y="146" width="200" height="56"/>
+       <rect x="385" y="228" width="200" height="180" stroke="var(--brick)" stroke-width="2.4"/>
+      </g>
+      <g font-size="14" font-weight="700">
+       <text x="44" y="88">Pages and widgets</text><text x="44" y="162">React Query + zod schemas</text><text x="44" y="236">axios client</text>
+       <text x="44" y="310" fill="var(--brick)">localStorage</text><text x="44" y="380">AI assistant</text>
+       <text x="399" y="90">/assets, /locales</text><text x="399" y="170">/login, /authn/sso</text>
+       <text x="399" y="254" fill="var(--brick)">/internal/uic/</text>
+      </g>
+      <g font-size="12.5" fill="var(--soft)">
+       <text x="44" y="106" fill="var(--soft)">Miraidon UI, ECharts, i18next</text><text x="44" y="180" fill="var(--soft)">query factories, cached</text><text x="44" y="254" fill="var(--soft)">30 s timeout, interceptors</text>
+       <text x="44" y="328" fill="var(--soft)">uic-token, x-user-id</text><text x="44" y="398" fill="var(--soft)">XState + SSE stream</text>
+       <text x="399" y="110" fill="var(--soft)">48 chunks, 36 i18n files</text><text x="399" y="190" fill="var(--soft)">sign-in and SSO redirect</text>
+       <text x="399" y="276" fill="var(--soft)">{service}/api/v{N}/...</text><text x="399" y="298" fill="var(--soft)">71 paths, mostly POST</text>
+       <text x="399" y="320" fill="var(--soft)">queries with JSON bodies</text><text x="399" y="390" fill="var(--soft)">gateway role inferred</text>
+      </g>
+      <g stroke="currentColor" stroke-width="1.4" fill="none">
+       <line x1="160" y1="116" x2="160" y2="138" marker-end="url(#ar)"/>
+       <line x1="160" y1="190" x2="160" y2="212" marker-end="url(#ar)"/>
+       <line x1="290" y1="91" x2="383" y2="94" marker-end="url(#ar)"/>
+       <line x1="290" y1="383" x2="383" y2="372" marker-end="url(#ar)"/>
+      </g>
+      <g stroke="var(--brick)" stroke-width="1.8" fill="none">
+       <line x1="160" y1="264" x2="160" y2="286" marker-end="url(#arb)" marker-start="url(#arb)"/>
+       <line x1="290" y1="239" x2="383" y2="262" marker-end="url(#arb)"/>
+       <line x1="585" y1="318" x2="658" y2="318" marker-end="url(#arb)" stroke-dasharray="5 4"/>
+      </g>
+      <g font-size="12" fill="var(--soft)">
+       <text x="296" y="82" fill="var(--soft)">loads</text>
+       <text x="296" y="230" fill="var(--soft)">+ token headers</text>
+       <text x="296" y="398" fill="var(--soft)">SSE chat</text>
+       <text x="170" y="280" fill="var(--soft)">reads, writes</text>
+       <text x="596" y="308" fill="var(--soft)">by path</text>
+      </g>
+      <g id="svcs"></g>
+     </svg>
+    </div>
+    <figcaption>Solid boxes and the brick token path were observed in code or traffic. The service split on the right is read from URL path segments; the server side was not visible.</figcaption>
+   </figure>
+  </div>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="wrap">
+ <a href="#stack">Frontend stack</a><a href="#auth">Sign-in and session</a><a href="#services">Services and endpoints</a><a href="#modules">App modules</a><a href="#layers">Code layers</a><a href="#limits">Limits</a>
+</div></nav>
+
+<main>
+<section class="band" id="stack"><div class="wrap">
+ <h2>A Vite-built React app with one shared data layer</h2>
+ <p>Each tag says how a statement is known: <span class="tag tO">Observed</span> in code or traffic, <span class="tag tI">Inferred</span> from names or shape, <span class="tag tU">Unknown</span> from the browser.</p>
+ <div class="two gap">
+  <table class="stack">
+   <thead><tr><th>Concern</th><th>Technology</th></tr></thead>
+   <tbody id="stackRows"></tbody>
+  </table>
+  <div>
+   <h3>One bundle, two products</h3>
+   <ul class="facts">
+    <li><span class="tag tO">Observed</span>The app picks its brand from the hostname. A label containing <code>xaurient</code> gives xAurient, anything else xNexus.</li>
+    <li><span class="tag tO">Observed</span>Baked-in endpoints: <code>portal-stg.xnexus.vicone.com</code> and <code>portal-stg.xaurient.vicone.com</code>, with <code>APP_ENV=dc3stg</code>.</li>
+    <li><span class="tag tO">Observed</span>With <code>NX_PROXY=true</code> the API base turns relative and the header shows "proxy dc3stg", a local development mode.</li>
+    <li><span class="tag tO">Observed</span>Demo support ships in the build: <code>demo-data</code>, <code>demo-storage</code> and <code>use-demo-action</code> chunks.</li>
+    <li><span class="tag tI">Inferred</span><code>dc3</code> names a data centre or region, and builds are made per environment.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="auth" style="background:var(--panel)"><div class="wrap">
+ <h2>The session token lives in localStorage and rides on custom headers</h2>
+ <p>Password or SSO sign-in is followed by a session call. Its response header carries <code>uic-token</code>, which the app stores and sends with every request, alongside <code>x-user-id</code> set to the account e-mail. The <code>Authorization</code> header is not used.</p>
+ <figure class="gap">
+  <div class="scroll">
+   <svg class="sq" viewBox="0 0 900 610" role="img" aria-label="Sign-in sequence: login or SSO, session call returns token in a header, app stores it and attaches it to every request, auth failure returns the user to sign-in.">
+    <defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+    <marker id="sb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--brick)"/></marker></defs>
+    <g id="seq"></g>
+   </svg>
+  </div>
+  <figcaption>Every step was read from the shipped code; the session call and token headers were also seen in recorded traffic.</figcaption>
+ </figure>
+ <ul class="facts gap">
+  <li><span class="tag tO">Observed</span>A response interceptor sends the browser back to the sign-in route on authentication failure and reshapes errors as <code>{errorCode, errorMsg, statusCode}</code>.</li>
+  <li><span class="tag tO">Observed</span>Onboarding uses <code>login/verify_activation_code</code>, <code>login/setup_password</code>, <code>account/send_mail</code> and <code>account/change_password</code>.</li>
+  <li><span class="tag tO">Observed</span>Feature access in the UI is gated by a permission object from the session, through <code>permission.can(...)</code>.</li>
+  <li><span class="tag tI">Inferred</span>A token in localStorage can be read by any script on the origin, so one XSS bug would expose sessions.</li>
+  <li><span class="tag tU">Unknown</span>Whether the server also checks a cookie, and whether it enforces the same permissions as the UI.</li>
+ </ul>
+</div></section>
+
+<section class="band" id="services"><div class="wrap">
+ <h2>The backend-for-frontend carries most of the surface</h2>
+ <p>71 API paths are written into the bundle, grouped below by the service segment of the URL. Reads that filter data are POST requests with JSON bodies named <code>query</code>, <code>search</code> or <code>aggregation</code>. Long work runs as <code>job/trigger</code>, then <code>job/status</code>, then <code>job/result</code>. Versions are set per resource, so one service serves v1 to v3.</p>
+ <div class="sheet scroll">
+  <table class="stack">
+   <thead><tr><th>Service</th><th>Paths</th><th>What its paths cover</th><th>Examples</th></tr></thead>
+   <tbody id="svcRows"></tbody>
+  </table>
+ </div>
+ <p class="gap" style="font-size:14px;color:var(--soft)">Service purposes are inferred from path names. VSS is the COVESA Vehicle Signal Specification, WP.29 the UN vehicle cybersecurity regulation, and Auto-ISAC ATM the automotive threat matrix.</p>
+ <div class="two gap">
+  <div>
+   <h3>Dashboard load, recorded live</h3>
+   <p style="font-size:15px">Reloading the dashboard made these nine data calls. All returned 2xx. The page also fetched 36 i18n files and 48 script chunks, and keeps widget state in an encoded <code>page=</code> URL parameter.</p>
+  </div>
+  <div class="code"><button class="copy" type="button" id="copyBtn">Copy</button><pre id="dashCalls">GET  /internal/uic/bff/api/v2/session/
+GET  /internal/uic/bff/api/v2/company/environment_profiles
+POST /internal/uic/bff/api/v1/risk/score/query
+GET  /internal/uic/bff/api/v2/assets/model/stat
+POST /internal/uic/bff/api/v2/assets/criticality
+POST /internal/uic/bff/api/v1/content/query   (x2)
+POST /internal/uic/fats/api/v2/attack_vector/trend
+POST /internal/uic/fats/api/v3/incident</pre></div>
+ </div>
+</div></section>
+
+<section class="band" id="modules" style="background:var(--panel)"><div class="wrap">
+ <h2>About fifty routes in eight feature areas</h2>
+ <p>Routes come from the router table in the bundle. Each area has a matching i18n namespace, which points to a feature-module code layout. Which routes a given account can open depends on its permissions and was not tested.</p>
+ <div class="mods" id="mods"></div>
+</div></section>
+
+<section class="band" id="layers"><div class="wrap">
+ <div class="two">
+  <div>
+   <h2>Pages never call the network directly</h2>
+   <p>Each API call is declared once as a factory object holding a tag, a requester, a zod response schema and an optional post-processor. React Query hooks are generated from those objects, such as <code>useGetSession</code> with query key <code>["portal","session"]</code>.</p>
+   <p>The session factory's post-processor is where the token is copied from the response header into localStorage.</p>
+  </div>
+  <div class="layers" id="layerRows"></div>
+ </div>
+</div></section>
+
+<section class="band" id="limits" style="background:var(--panel)"><div class="wrap">
+ <h2>What this reading cannot show</h2>
+ <ul class="facts">
+  <li><span class="tag tU">Unknown</span>REA's automated pass stopped on the 2.8 MB main bundle at an analysis limit. Endpoints and routes were read from that file directly, so paths built at runtime may be missing.</li>
+  <li><span class="tag tU">Unknown</span>Response bodies, server behaviour, infrastructure, databases, the identity provider behind SSO and rate limits were not observed.</li>
+  <li><span class="tag tU">Unknown</span>Only the dashboard was run live. Every other module is known only from code.</li>
+  <li><span class="tag tU">Unknown</span>A socket.io client is bundled, but no WebSocket opened during capture.</li>
+ </ul>
+ <footer class="gap">Method: passive page inspection, one controlled dashboard reload with network metadata only, and static reading of captured scripts. No request or response bodies, cookies or header values were kept.</footer>
+</div></section>
+</main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svc=[
+ ['bff','v1, v2',41,'Session, accounts, company settings, risk score, assets, detections, vulnerabilities, reports, jobs, alerts, audit log, comments','v2/session/, v1/risk/score/query, v2/assets/criticality, v1/job/trigger'],
+ ['fats','v1–v3',13,'Threat intelligence: incidents, CVEs, dark-web topics, attack-vector trends, WP.29 and Auto-ISAC aggregations, feedback','v3/incident, v2/cve_vulnerability, v2/dark_web_topic'],
+ ['xds','v1, v3',5,'Detection data: violations, rule aggregation, event lists, raw-data download links','v3/violation/search, v1/rawdata/url'],
+ ['wb','v1',4,'Workbench: alerts, root-cause analysis, detection models','v1/workbench/alerts/query, v1/workbench/rca'],
+ ['vis','v1, v2',3,'Vehicle telemetry: violations, sweeps, VSS JSON schema','v2/telemetry/sweep, v1/vss/jsonschema'],
+ ['cae','v1',2,'VSS signal context, single and batch','v1/vss/context/batch'],
+ ['vbb','v1',2,'AI assistant chat over SSE, and feedback','v1/chat, v1/chat/feedback'],
+ ['idp','v1',1,'Token issuing for a third-party integration','v1/token/api/issue/3rd/svp']
+];
+const max=41;
+document.getElementById('svcRows').innerHTML=svc.map(r=>`<tr><td class="svc">${esc(r[0])} <span style="font-weight:400;color:var(--soft)">${esc(r[1])}</span></td><td><div class="bar"><i style="width:${Math.round(r[2]/max*110)}px"></i>${r[2]}</div></td><td>${esc(r[3])}</td><td><code>${esc(r[4])}</code></td></tr>`).join('');
+
+const stack=[
+ ['UI','React 18, hash routing with React Router','O'],
+ ['Build','Vite-style hashed chunks, route-level code splitting, no public source maps','O'],
+ ['Server state','React Query behind an in-house query factory','O'],
+ ['Validation','zod schema on every API response','O'],
+ ['HTTP','One axios instance, 30 s timeout, request and response interceptors','O'],
+ ['Styling','styled-components and the internal Miraidon design system','O'],
+ ['Charts','Apache ECharts, canvas renderer','O'],
+ ['Text','i18next, one JSON namespace per module','O'],
+ ['AI assistant','XState machine, fetch-event-source streaming, react-markdown, 5 MB file upload','O'],
+ ['Other','lodash, date-fns, socket.io client','O']
+];
+document.getElementById('stackRows').innerHTML=stack.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td></tr>`).join('');
+
+const mods=[
+ ['Dashboard','Risk summary, asset status, WP.29, Auto-ISAC and attack vectors','dashboard/*'],
+ ['Threat intelligence','Clear web, dark web, CVEs, Foresight ATS, priority incidents','threat-intelligence/*'],
+ ['Detection','Network, incident, OAT and fleet anomaly detection; anomaly and compromised events','fleet-anomaly-detection/*'],
+ ['Assets','Assets, vehicles, chargers, CAN bus profiles, software risk','vehicle/:id'],
+ ['Investigation','Log analysis, log search, cyber defense graph, reports, de-cloak','investigation-report/:report_id'],
+ ['Rules and models','Rule management, detection models, model, execution and environment profiles','rule-management/*'],
+ ['Administration','Accounts, settings, audit log, integrations, reports, downloads, API security','account-management'],
+ ['Public','Sign-in, password reset, onboarding, release notes','/public/*']
+];
+document.getElementById('mods').innerHTML=mods.map(m=>`<div class="mod"><h3>${esc(m[0])}</h3><p>${esc(m[1])}</p><p style="margin-top:6px"><code>${esc(m[2])}</code></p></div>`).join('');
+
+const layers=[
+ ['Route pages','Lazy-loaded chunk per area',0],
+ ['Widgets','KPI cards, tables, ECharts, Miraidon components',0],
+ ['Hooks','useXxxQuery and useXxxMutation',0],
+ ['Query factory','tag, queryKey, requester, zod schema, postProcess',1],
+ ['axios client','Adds uic-token and x-user-id; redirects on auth failure',1],
+ ['Same origin','/internal/uic/{service}/api/vN',0]
+];
+document.getElementById('layerRows').innerHTML=layers.map(l=>`<div class="layer${l[2]?' hot':''}"><b>${esc(l[0])}</b><span>${esc(l[1])}</span></div>`).join('');
+
+/* services grid inside overview */
+const box=(x,y,n,c,d)=>`<rect x="${x}" y="${y}" width="145" height="74" fill="var(--panel)" stroke="currentColor" stroke-width="1.3"/><text x="${x+12}" y="${y+24}" font-size="15" font-weight="700">${n}</text><text x="${x+133}" y="${y+24}" font-size="12.5" text-anchor="end" fill="var(--soft)">${c} paths</text><text x="${x+12}" y="${y+46}" font-size="12.5" fill="var(--soft)">${d[0]}</text><text x="${x+12}" y="${y+63}" font-size="12.5" fill="var(--soft)">${d[1]}</text>`;
+const sd={bff:['backend-for-','frontend'],fats:['threat','intelligence'],xds:['detection,','violations'],wb:['workbench,','RCA'],vis:['vehicle','telemetry'],cae:['VSS signal','context'],vbb:['AI assistant','chat'],idp:['third-party','tokens']};
+document.getElementById('svcs').innerHTML=svc.map((r,i)=>box(675+(i%2)*155,66+Math.floor(i/2)*86,esc(r[0]),r[2],sd[r[0]])).join('');
+
+/* sequence diagram */
+const L={U:110,S:450,P:790};
+let g=`<g font-size="15" font-weight="700" text-anchor="middle"><text x="${L.U}" y="34">You</text><text x="${L.S}" y="34">Portal app</text><text x="${L.P}" y="34">Portal origin</text></g>`;
+g+=Object.values(L).map(x=>`<line x1="${x}" y1="48" x2="${x}" y2="596" stroke="var(--rule)" stroke-width="2"/>`).join('');
+const steps=[
+ ['U','S','open /#/public/signin',0,0],
+ ['S','P','POST /login/  or  GET /authn/sso/redirect_url',0,0],
+ ['P','S','signed in (SSO goes via the identity provider)',1,0],
+ ['S','P','GET bff/api/v2/session/',0,0],
+ ['P','S','user_info + permissions; token in uic-token header',1,1],
+ ['S','S','store uic-token and x-user-id in localStorage',0,1],
+ ['S','P','every call carries uic-token and x-user-id',0,1],
+ ['P','S','auth failure',1,0],
+ ['S','U','back to sign-in',0,0],
+ ['U','S','sign out',0,0],
+ ['S','P','DELETE /login/',0,0]
+];
+steps.forEach((s,i)=>{
+ const y=78+i*48,a=L[s[0]],b=L[s[1]],col=s[4]?'var(--brick)':'currentColor',mk=s[4]?'sb':'sa',da=s[3]?' stroke-dasharray="6 4"':'';
+ if(a===b){g+=`<path d="M${a} ${y} h70 v22 h-66" fill="none" stroke="${col}" stroke-width="1.6" marker-end="url(#${mk})"/><text x="${a+82}" y="${y+16}" font-size="13" fill="${col}">${esc(s[2])}</text>`;return;}
+ const dir=b>a?1:-1;
+ g+=`<line x1="${a}" y1="${y+12}" x2="${b-dir*3}" y2="${y+12}" stroke="${col}" stroke-width="1.6"${da} marker-end="url(#${mk})"/><text x="${(a+b)/2}" y="${y+4}" font-size="13" text-anchor="middle" fill="${col}">${esc(s[2])}</text>`;
+});
+document.getElementById('seq').innerHTML=g;
+
+const btn=document.getElementById('copyBtn');
+btn.addEventListener('click',()=>{
+ const t=document.getElementById('dashCalls').textContent;
+ navigator.clipboard.writeText(t).then(()=>{btn.textContent='Copied';setTimeout(()=>btn.textContent='Copy',1500)}).catch(()=>{btn.textContent='Select and copy';setTimeout(()=>btn.textContent='Copy',2000)});
+});
+}
+</script>
+</body>
+</html>
