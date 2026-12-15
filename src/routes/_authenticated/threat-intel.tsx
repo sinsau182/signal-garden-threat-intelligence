@@ -20,13 +20,15 @@ import {
   queryOsv,
   OSV_ECOSYSTEMS,
 } from "@/lib/intel.functions";
-import { actors, products } from "@/lib/data";
 import { feeds } from "@/lib/feed-registry";
 import { useFindings } from "@/hooks/use-findings";
 import { IntelItems } from "@/components/vsoc/IntelItems";
+import { ClearWebIncidents } from "@/components/vsoc/ClearWebIncidents";
+import { ThreatActors, threatActorsQuery } from "@/components/vsoc/ThreatActors";
+import { rankActors } from "@/lib/threat-actors";
 import { ThreatGraphPanel } from "@/components/vsoc/ThreatGraphPanel";
 import { AttackExposureGraph } from "@/components/vsoc/graph/AttackExposureGraph";
-import { canEditSbom } from "@/lib/auth/roles";
+import { canEditIncidents, canEditSbom } from "@/lib/auth/roles";
 import { DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
@@ -79,6 +81,10 @@ function ThreatIntel() {
   const feedStatus = useQuery(feedStatusQuery);
   const { findings } = useFindings();
   const ourCves = new Set(findings.map((f) => f.cve));
+  const actorList = useQuery(threatActorsQuery);
+  const actorsHittingUs = rankActors(actorList.data?.actors ?? [], ourCves).filter(
+    (a) => a.ourCves.length > 0,
+  ).length;
   return (
     <>
       <PageHeader
@@ -99,12 +105,31 @@ function ThreatIntel() {
       <Pipeline />
       <Tabs defaultValue="landscape" className="mt-6">
         <TabsList className="flex-wrap">
-          {["landscape", "items", "actors", "attack", "graph", "watchlists", "sources"].map((t) => (
+          {[
+            "landscape",
+            "clear-web",
+            "items",
+            "actors",
+            "attack",
+            "graph",
+            "watchlists",
+            "sources",
+          ].map((t) => (
             <TabsTrigger key={t} value={t} className="capitalize">
-              {t === "attack" ? "ATT&CK" : t === "items" ? "Feed items" : t}
+              {t === "attack"
+                ? "ATT&CK"
+                : t === "items"
+                  ? "Feed items"
+                  : t === "clear-web"
+                    ? "Clear web incidents"
+                    : t}
             </TabsTrigger>
           ))}
         </TabsList>
+
+        <TabsContent value="clear-web" className="mt-4">
+          <ClearWebIncidents canEdit={canEditIncidents(user)} />
+        </TabsContent>
 
         <TabsContent value="items" className="mt-4">
           <IntelItems ourCves={ourCves} />
@@ -131,9 +156,9 @@ function ThreatIntel() {
               tone="primary"
             />
             <Stat
-              label="Actors tracking you"
-              value={actors.filter((a) => a.sector).length}
-              hint="Target your sector"
+              label="Actors exploiting you"
+              value={actorsHittingUs}
+              hint="ATT&CK groups citing CVEs in your SBOMs"
               tone="intel"
             />
           </div>
@@ -281,45 +306,7 @@ function ThreatIntel() {
         </TabsContent>
 
         <TabsContent value="actors" className="mt-4">
-          <Panel title="Threat actors">
-            <DataTable
-              head={[
-                "Actor",
-                "Origin",
-                "Motivation",
-                "Targets your sector",
-                "Your CVEs linked",
-                "Techniques",
-              ]}
-            >
-              {actors.map((a) => (
-                <tr key={a.name}>
-                  <td className="font-medium">{a.name}</td>
-                  <td className="font-mono text-xs">{a.origin}</td>
-                  <td className="text-xs text-muted-foreground">{a.motivation}</td>
-                  <td>{a.sector ? <Tag tone="critical">yes</Tag> : <Tag>no</Tag>}</td>
-                  <td className="space-x-1">
-                    {a.cves.length ? (
-                      a.cves.map((c) => (
-                        <Tag key={c} tone="primary">
-                          {c}
-                        </Tag>
-                      ))
-                    ) : (
-                      <span className="text-xs text-muted-foreground">none</span>
-                    )}
-                  </td>
-                  <td className="space-x-1">
-                    {a.techniques.map((t) => (
-                      <Tag key={t} tone="intel">
-                        {t}
-                      </Tag>
-                    ))}
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
-          </Panel>
+          <ThreatActors ourCves={ourCves} />
         </TabsContent>
 
         <TabsContent value="attack" className="mt-4">

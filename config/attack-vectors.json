@@ -1,0 +1,351 @@
+{
+  "$comment": "Attack vector taxonomy: where an attack enters or travels. Master configuration, loaded only through src/lib/attack-vectors.ts. Five groups as used by automotive VSOC products (backend cloud, fleet cloud, long-range wireless, short-range wireless, in-vehicle). 'exposure' uses the topology scale (remote, adjacent, local, physical). 'kinds' are topology interface or network kinds that resolve to the vector when an interface has no explicit attackVector. 'keywords' are case-insensitive whole-word phrases used to tag threat intel text. Ids are stable: never rename, add a new entry instead.",
+  "version": 1,
+  "groups": [
+    {
+      "id": "backend-cloud",
+      "name": "Automotive backend & cloud",
+      "description": "OEM and supplier services the vehicle or its owner talks to over the internet."
+    },
+    {
+      "id": "fleet-cloud",
+      "name": "Fleet management cloud",
+      "description": "Fleet operator services and apps that manage many vehicles at once."
+    },
+    {
+      "id": "long-range-wireless",
+      "name": "Long-range wireless",
+      "description": "Radio links that reach the vehicle from far away: cellular, V2X, satellite navigation."
+    },
+    {
+      "id": "short-range-wireless",
+      "name": "Short-range wireless",
+      "description": "Radio links that need an attacker nearby: Wi-Fi, Bluetooth, key fob, tyre sensors."
+    },
+    {
+      "id": "in-vehicle",
+      "name": "In-vehicle",
+      "description": "ECUs, buses and physical ports inside the vehicle."
+    }
+  ],
+  "vectors": [
+    {
+      "id": "telematics-backend",
+      "name": "Telematics / connected-services backend",
+      "groups": ["backend-cloud", "fleet-cloud"],
+      "exposure": "remote",
+      "keywords": [
+        "telematics",
+        "connected car service",
+        "connected services",
+        "vehicle backend",
+        "OEM backend",
+        "OEM server"
+      ]
+    },
+    {
+      "id": "ota-service",
+      "name": "Over-the-air update service",
+      "groups": ["backend-cloud", "fleet-cloud"],
+      "exposure": "remote",
+      "keywords": [
+        "OTA",
+        "over-the-air",
+        "over the air",
+        "firmware update server",
+        "software update server"
+      ]
+    },
+    {
+      "id": "remote-vehicle-service",
+      "name": "Remote vehicle commands (unlock, start, locate)",
+      "groups": ["backend-cloud"],
+      "exposure": "remote",
+      "keywords": [
+        "remote unlock",
+        "remote start",
+        "remote keyless",
+        "remote command",
+        "vehicle API"
+      ]
+    },
+    {
+      "id": "owner-app",
+      "name": "Owner / companion mobile app",
+      "groups": ["backend-cloud"],
+      "exposure": "remote",
+      "keywords": ["companion app", "owner app", "MyCar app"]
+    },
+    {
+      "id": "charging-backend",
+      "name": "Charging network backend (CPO, OCPP)",
+      "groups": ["backend-cloud"],
+      "exposure": "remote",
+      "keywords": [
+        "OCPP",
+        "charge point operator",
+        "charging management system",
+        "charging station",
+        "EV charger",
+        "EVSE",
+        "charging network"
+      ]
+    },
+    {
+      "id": "app-marketplace",
+      "name": "In-vehicle app store / marketplace",
+      "groups": ["backend-cloud"],
+      "exposure": "remote",
+      "keywords": ["app marketplace", "third-party app", "Android Automotive app"]
+    },
+    {
+      "id": "fleet-service",
+      "name": "Fleet management platform",
+      "groups": ["fleet-cloud"],
+      "exposure": "remote",
+      "keywords": ["fleet management", "fleet platform", "fleet operator", "logistics platform"]
+    },
+    {
+      "id": "fleet-mobile-app",
+      "name": "Fleet / driver mobile app",
+      "groups": ["fleet-cloud"],
+      "exposure": "remote",
+      "keywords": ["driver app", "fleet app"]
+    },
+    {
+      "id": "cellular",
+      "name": "Cellular modem (LTE / 5G)",
+      "groups": ["long-range-wireless"],
+      "exposure": "remote",
+      "kinds": ["cellular"],
+      "keywords": ["cellular", "LTE", "5G", "baseband", "eSIM"]
+    },
+    {
+      "id": "v2x",
+      "name": "V2X (C-V2X, DSRC)",
+      "groups": ["long-range-wireless"],
+      "exposure": "adjacent",
+      "keywords": ["V2X", "C-V2X", "DSRC", "V2V", "V2I"]
+    },
+    {
+      "id": "gnss",
+      "name": "Satellite navigation (GNSS)",
+      "groups": ["long-range-wireless"],
+      "exposure": "adjacent",
+      "keywords": ["GNSS", "GPS", "GPS spoofing", "Galileo", "GLONASS"]
+    },
+    {
+      "id": "other-long-range",
+      "name": "Other long-range wireless",
+      "groups": ["long-range-wireless"],
+      "exposure": "remote",
+      "keywords": ["satellite link", "LoRa", "DAB"]
+    },
+    {
+      "id": "wifi",
+      "name": "Wi-Fi (client or hotspot)",
+      "groups": ["short-range-wireless"],
+      "exposure": "adjacent",
+      "kinds": ["wifi"],
+      "keywords": ["Wi-Fi", "WiFi", "WLAN", "802.11", "hotspot", "WPA2", "WPA3"]
+    },
+    {
+      "id": "bluetooth",
+      "name": "Bluetooth / BLE",
+      "groups": ["short-range-wireless"],
+      "exposure": "adjacent",
+      "kinds": ["bluetooth"],
+      "keywords": ["Bluetooth", "BLE", "BlueZ", "BlueBorne", "PerfektBlue", "phone-as-a-key"]
+    },
+    {
+      "id": "key-fob",
+      "name": "Key fob / keyless entry (LF, UHF, UWB)",
+      "groups": ["short-range-wireless"],
+      "exposure": "adjacent",
+      "keywords": [
+        "key fob",
+        "keyless entry",
+        "keyless",
+        "relay attack",
+        "RollJam",
+        "rolling code",
+        "UWB",
+        "ultra-wideband",
+        "digital key"
+      ]
+    },
+    {
+      "id": "tpms",
+      "name": "Tyre pressure sensors (TPMS)",
+      "groups": ["short-range-wireless"],
+      "exposure": "adjacent",
+      "keywords": ["TPMS", "tire pressure", "tyre pressure"]
+    },
+    {
+      "id": "wireless-dongle",
+      "name": "Wireless OBD dongle / aftermarket device",
+      "groups": ["short-range-wireless"],
+      "exposure": "adjacent",
+      "keywords": [
+        "OBD dongle",
+        "wireless dongle",
+        "aftermarket dongle",
+        "insurance dongle",
+        "telematics dongle"
+      ]
+    },
+    {
+      "id": "sensor-spoofing",
+      "name": "ADAS sensor jamming / spoofing",
+      "groups": ["short-range-wireless"],
+      "exposure": "adjacent",
+      "keywords": [
+        "lidar spoofing",
+        "radar spoofing",
+        "camera spoofing",
+        "sensor jamming",
+        "sensor spoofing",
+        "adversarial patch"
+      ]
+    },
+    {
+      "id": "other-short-range",
+      "name": "Other short-range wireless (NFC, RFID)",
+      "groups": ["short-range-wireless"],
+      "exposure": "adjacent",
+      "keywords": ["NFC", "RFID"]
+    },
+    {
+      "id": "tcu",
+      "name": "Telematics control unit (TCU)",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": ["TCU", "telematics control unit", "telematics unit", "TBox", "T-Box"]
+    },
+    {
+      "id": "ivi",
+      "name": "Infotainment / head unit (IVI)",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": [
+        "infotainment",
+        "IVI",
+        "head unit",
+        "multimedia unit",
+        "Android Automotive",
+        "CarPlay",
+        "Android Auto"
+      ]
+    },
+    {
+      "id": "central-gateway",
+      "name": "Central gateway",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": ["central gateway", "gateway ECU", "CGW"]
+    },
+    {
+      "id": "can-bus",
+      "name": "CAN / CAN FD / LIN bus",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "kinds": ["can", "lin"],
+      "keywords": [
+        "CAN bus",
+        "CAN injection",
+        "CAN FD",
+        "controller area network",
+        "LIN bus",
+        "CAN frame"
+      ]
+    },
+    {
+      "id": "automotive-ethernet",
+      "name": "Automotive Ethernet / SOME/IP",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "kinds": ["ethernet"],
+      "keywords": ["automotive Ethernet", "SOME/IP", "DoIP", "100BASE-T1", "1000BASE-T1"]
+    },
+    {
+      "id": "obd-port",
+      "name": "OBD-II / diagnostic port (UDS)",
+      "groups": ["in-vehicle"],
+      "exposure": "physical",
+      "kinds": ["obd"],
+      "keywords": ["OBD", "OBD-II", "OBD2", "diagnostic port", "UDS", "diagnostic session"]
+    },
+    {
+      "id": "usb",
+      "name": "USB port",
+      "groups": ["in-vehicle"],
+      "exposure": "physical",
+      "kinds": ["usb"],
+      "keywords": ["USB"]
+    },
+    {
+      "id": "ev-charging-port",
+      "name": "EV charging inlet (ISO 15118, PLC)",
+      "groups": ["in-vehicle"],
+      "exposure": "adjacent",
+      "kinds": ["charging"],
+      "keywords": ["ISO 15118", "charging inlet", "charging port", "plug and charge"]
+    },
+    {
+      "id": "adas",
+      "name": "ADAS / automated driving ECU and sensors",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": ["ADAS", "autopilot", "automated driving", "lane keeping", "adaptive cruise"]
+    },
+    {
+      "id": "body-control",
+      "name": "Body control / comfort ECUs",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": ["body control module", "door module", "immobilizer", "immobiliser"]
+    },
+    {
+      "id": "battery-management",
+      "name": "Battery management system (BMS)",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": ["BMS", "battery management"]
+    },
+    {
+      "id": "powertrain-chassis",
+      "name": "Powertrain, brake and steering ECUs",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": [
+        "engine control",
+        "transmission control",
+        "brake system",
+        "electric power steering",
+        "steering ECU",
+        "tachograph"
+      ]
+    },
+    {
+      "id": "instrument-cluster",
+      "name": "Instrument cluster",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": ["instrument cluster", "digital cockpit", "dashboard display"]
+    },
+    {
+      "id": "third-party-add-on",
+      "name": "Third-party add-on / body builder module",
+      "groups": ["in-vehicle"],
+      "exposure": "physical",
+      "keywords": ["aftermarket", "add-on module", "body builder"]
+    },
+    {
+      "id": "other-in-vehicle",
+      "name": "Other in-vehicle component",
+      "groups": ["in-vehicle"],
+      "exposure": "local",
+      "keywords": []
+    }
+  ]
+}

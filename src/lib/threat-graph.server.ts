@@ -10,7 +10,7 @@
  * PostgreSQL. Items from feeds that are switched off are left out.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { products } from "@/lib/data";
+import { readProducts } from "@/lib/products.server";
 import { applyAssessments, REQUIREMENTS, summarise, type Assessment } from "@/lib/compliance";
 import { feeds, resolveFeedStates } from "@/lib/feed-registry";
 import { cypher, isNeo4jConfigured, type Statement } from "@/lib/neo4j.server";
@@ -129,7 +129,7 @@ export async function readGraphInput(admin: Admin) {
   }));
 
   return {
-    products: products.map((p) => ({ id: p.id, name: p.name, type: p.type })),
+    products: (await readProducts(admin)).map((p) => ({ id: p.id, name: p.name, type: p.type })),
     sboms,
     matches,
     cves,

@@ -9,7 +9,6 @@ import {
   type AttackTree,
   type Feasibility,
 } from "@/lib/attack-tree";
-import { products } from "@/lib/data";
 
 // Attack trees are TARA work products stored in PostgreSQL (design document 6.2). Neo4j
 // holds a derived copy (6.4) that every full sync rebuilds and every save refreshes, so
@@ -111,9 +110,10 @@ export const saveAttackTree = createServerFn({ method: "POST" })
       data,
       context,
     }): Promise<{ id: string; version: number; graphError: string | null }> => {
-      if (!products.some((p) => p.id === data.productId))
-        throw new Error(`Unknown product ${data.productId}`);
       const admin = await db();
+      const { productExists } = await import("@/lib/products.server");
+      if (!(await productExists(admin, data.productId)))
+        throw new Error(`Unknown product ${data.productId}`);
       const { data: current, error: readError } = await admin
         .from("attack_trees" as never)
         .select("version")

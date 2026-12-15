@@ -33,7 +33,9 @@ import {
   saveAttackTree,
 } from "@/lib/attack-tree.functions";
 import { canEditAttackTrees } from "@/lib/auth/roles";
-import { products, type Sev } from "@/lib/data";
+import type { Sev } from "@/lib/data";
+import { useProducts } from "@/hooks/use-products";
+import type { Product } from "@/lib/products";
 import { attackTreeReport } from "@/lib/reports";
 import { downloadJson, exportReport, REPORT_FORMATS, type ReportFormat } from "@/lib/export";
 import { useFindings } from "@/hooks/use-findings";
@@ -91,6 +93,26 @@ function FeasBadge({ f }: { f: Feasibility | null }) {
 }
 
 function AttackTrees() {
+  const { products, isLoading, error } = useProducts();
+  if (isLoading || products.length === 0)
+    return (
+      <>
+        <PageHeader eyebrow="TARA" title="Attack paths & trees" />
+        <Panel>
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            {isLoading
+              ? "Loading products…"
+              : error
+                ? `Could not load products: ${error}`
+                : "No products yet. Add one under Products & SBOM first."}
+          </p>
+        </Panel>
+      </>
+    );
+  return <AttackTreesFor products={products} />;
+}
+
+function AttackTreesFor({ products }: { products: Product[] }) {
   const { user } = useRouteContext({ from: "/_authenticated" });
   const canEdit = canEditAttackTrees(user);
   const nav = Route.useNavigate();

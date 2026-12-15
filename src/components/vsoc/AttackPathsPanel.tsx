@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Plus, Trash2 } from "lucide-react";
 import { listAttackPaths, saveAttackPath, type PathList } from "@/lib/attack-path.functions";
 import {
+  pathEntryVector,
   pathKey,
   ratePath,
   stepFeasibilityOf,
@@ -15,6 +16,8 @@ import { FEASIBILITY_LABEL, POTENTIAL_FACTORS, type PotentialFactor } from "@/li
 import { attackPathReport } from "@/lib/reports";
 import { downloadJson, exportReport, REPORT_FORMATS, type ReportFormat } from "@/lib/export";
 import { EXPOSURES } from "@/lib/topology";
+import { taxonomy } from "@/lib/attack-vectors";
+import { VectorTag } from "@/components/vsoc/AttackVectors";
 import { findingsQuery } from "@/hooks/use-findings";
 import { AttackPathGraph, STATUS_COLOR } from "@/components/vsoc/graph/AttackPathGraph";
 import { DataTable, Panel, SevBadge, Tag } from "@/components/vsoc/ui";
@@ -56,6 +59,7 @@ export function AttackPathsPanel({
   });
   const [status, setStatus] = useState<PathStatus | "open">("open");
   const [exposure, setExposure] = useState<string>("");
+  const [vectorGroup, setVectorGroup] = useState<string>("");
   const [minRisk, setMinRisk] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<AttackPath | null>(null);
@@ -68,9 +72,10 @@ export function AttackPathsPanel({
         (p) =>
           (status === "open" ? p.status !== "rejected" : p.status === status) &&
           (!exposure || p.entry.exposure === exposure) &&
+          (!vectorGroup || (pathEntryVector(p)?.groups.includes(vectorGroup) ?? false)) &&
           (p.risk ?? 0) >= minRisk,
       ),
-    [all, status, exposure, minRisk],
+    [all, status, exposure, vectorGroup, minRisk],
   );
   const selected = all.find((p) => p.id === selectedId) ?? null;
 
@@ -147,6 +152,19 @@ export function AttackPathsPanel({
         </select>
         <select
           className="h-8 rounded border bg-background px-2 text-xs"
+          value={vectorGroup}
+          aria-label="Entry attack vector group"
+          onChange={(e) => setVectorGroup(e.target.value)}
+        >
+          <option value="">Any attack vector</option>
+          {taxonomy.config.groups.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name}
+            </option>
+          ))}
+        </select>
+        <select
+          className="h-8 rounded border bg-background px-2 text-xs"
           value={minRisk}
           aria-label="Minimum risk"
           onChange={(e) => setMinRisk(Number(e.target.value))}
@@ -205,7 +223,9 @@ export function AttackPathsPanel({
                   </td>
                   <td className="text-xs">
                     {p.entry.name}
-                    <div className="text-[10px] text-muted-foreground">{p.entry.exposure}</div>
+                    <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                      {p.entry.exposure} <VectorTag id={pathEntryVector(p)?.id} />
+                    </div>
                   </td>
                   <td>
                     <div className="flex gap-0.5">

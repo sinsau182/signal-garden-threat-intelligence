@@ -12,11 +12,14 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { band, cases, craReadiness, products, riskScore, riskTrend, suppliers } from "@/lib/data";
+import { band, cases, craReadiness, riskScore, riskTrend, suppliers } from "@/lib/data";
 import { useFindings } from "@/hooks/use-findings";
 import { useLatestSboms } from "@/hooks/use-product-sboms";
 import { productStats } from "@/lib/findings";
 import { IntelStatus } from "@/components/vsoc/IntelStatus";
+import { useProducts } from "@/hooks/use-products";
+import { productName } from "@/lib/products";
+import { AttackVectorTrends } from "@/components/vsoc/AttackVectorTrends";
 import { Bar, DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/")({
@@ -43,6 +46,7 @@ const tip = {
 };
 
 function Home() {
+  const { products } = useProducts();
   const { findings } = useFindings();
   const { byProduct } = useLatestSboms();
   const ranked = [...findings]
@@ -128,6 +132,8 @@ function Home() {
         </Panel>
       </div>
 
+      <AttackVectorTrends className="mt-4" />
+
       <Panel
         title="Next actions · ranked by risk engine"
         className="mt-4"
@@ -153,10 +159,11 @@ function Home() {
                 <td className="font-mono text-xs">
                   {f.component}@{f.version}
                 </td>
-                <td className="text-xs">{products.find((p) => p.id === f.product)?.name}</td>
+                <td className="text-xs">{productName(products, f.product)}</td>
                 <td className="space-x-1">
                   {f.kev && <Tag tone="critical">KEV</Tag>}
                   {f.actor && <Tag tone="intel">actor</Tag>}
+                  {f.criticality === "high" && <Tag tone="high">key product</Tag>}
                   <Tag>EPSS {(f.epss * 100).toFixed(0)}%</Tag>
                 </td>
                 <td className="font-mono text-xs text-ok">{f.fix}</td>

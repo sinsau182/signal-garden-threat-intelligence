@@ -2,7 +2,8 @@
 // and turn matches into findings. Used by the upload server functions, the CI endpoint
 // (/api/public/sbom) and the `osv` feed adapter, which re-checks every product's latest SBOM.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { products, type Finding } from "@/lib/data";
+import type { Finding } from "@/lib/data";
+import { ensureRelease, productExists } from "@/lib/products.server";
 import { cvss3BaseScore } from "@/lib/cvss";
 import { isFeedActive } from "@/lib/feed-registry";
 import {
@@ -39,8 +40,6 @@ export class SbomRejectedError extends Error {
   }
 }
 
-export const isKnownProduct = (id: string) => products.some((p) => p.id === id);
-
 // ---------------------------------------------------------------- filing
 
 export type FileSbomInput = {
@@ -68,7 +67,7 @@ export type FiledSbom = {
  * unchanged; a document failing the NTIA rejection rules is not stored at all.
  */
 export async function fileSbom(admin: Admin, input: FileSbomInput): Promise<FiledSbom> {
-  if (!isKnownProduct(input.productId))
+  if (!(await productExists(admin, input.productId)))
     throw new SbomRejectedError(`Unknown product: ${input.productId}`);
   if (new TextEncoder().encode(input.text).length > SBOM_MAX_BYTES)
     throw new SbomRejectedError(`SBOM larger than ${SBOM_MAX_BYTES / 1024 / 1024} MB`);
@@ -132,6 +131,7 @@ export async function fileSbom(admin: Admin, input: FileSbomInput): Promise<File
     .select("id")
     .single();
   if (error || !row) throw new Error(`Could not store SBOM: ${error?.message ?? "no row"}`);
+  await ensureRelease(admin, input.productId, input.release, input.uploadedBy);
 
   const rows = parsed.components.map((c) => ({
     sbom_id: row.id,

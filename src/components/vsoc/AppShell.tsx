@@ -41,7 +41,7 @@ const nav = [
  * Pages left out of the menu for now. They still work at their URL; remove an entry here
  * to show the page again.
  */
-const HIDDEN_PAGES = new Set<string>(["/attack-trees"]);
+const HIDDEN_PAGES = new Set<string>([]);
 const shownNav = nav.filter((n) => !HIDDEN_PAGES.has(n.to));
 
 function ThemeToggle() {

@@ -5,6 +5,7 @@
 import * as z from "zod";
 import raw from "../../config/vehicle-topology.json";
 import { FEASIBILITY, type Feasibility } from "@/lib/attack-tree";
+import { taxonomy } from "@/lib/attack-vectors";
 
 /** Interface exposure (5.6.1 entry point). */
 export const EXPOSURES = ["remote", "adjacent", "local", "physical"] as const;
@@ -44,6 +45,12 @@ const interfaceSchema = z.object({
   name: z.string().min(1),
   kind: z.string().min(1),
   exposure: z.enum(EXPOSURES),
+  /**
+   * Attack vector id (config/attack-vectors.json). Optional when the interface kind maps to a
+   * vector there; set it for kinds such as "backend" or "radio" that do not, otherwise events
+   * and paths through the interface have no vector.
+   */
+  attackVector: id.optional(),
 });
 
 const ecuSchema = z.object({
@@ -116,9 +123,15 @@ export const topologySchema = z
       v.networks.forEach((n, i) => unique(n.id, ["vehicles", vi, "networks", i, "id"]));
       v.ecus.forEach((e, ei) => {
         unique(e.id, ["vehicles", vi, "ecus", ei, "id"]);
-        e.interfaces.forEach((f, fi) =>
-          unique(f.id, ["vehicles", vi, "ecus", ei, "interfaces", fi, "id"]),
-        );
+        e.interfaces.forEach((f, fi) => {
+          unique(f.id, ["vehicles", vi, "ecus", ei, "interfaces", fi, "id"]);
+          if (f.attackVector && !taxonomy.vectors.has(f.attackVector))
+            ctx.addIssue({
+              code: "custom",
+              path: ["vehicles", vi, "ecus", ei, "interfaces", fi, "attackVector"],
+              message: `unknown attack vector ${f.attackVector}`,
+            });
+        });
         e.networks.forEach((n, ni) => {
           if (!nets.has(n))
             ctx.addIssue({

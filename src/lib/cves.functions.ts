@@ -35,8 +35,12 @@ export const getFindings = createServerFn({ method: "GET" })
         if (error) throw new Error(error.message);
         data.push(...rows);
       }
+      const { readProducts } = await import("@/lib/products.server");
+      const importance = new Map((await readProducts(db)).map((p) => [p.id, p.criticality]));
       return {
-        findings: placeFindings(overlayFindings(merged, data), await priorityFacts(db, ids)),
+        findings: placeFindings(overlayFindings(merged, data), await priorityFacts(db, ids)).map(
+          (f) => ({ ...f, criticality: importance.get(f.product) ?? "medium" }),
+        ),
         updatedAt:
           data
             .map((c) => c.updated_at)

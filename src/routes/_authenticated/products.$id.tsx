@@ -1,26 +1,23 @@
-import { createFileRoute, Link, notFound, useRouteContext } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { canEditSbom } from "@/lib/auth/roles";
+import { canEditProducts, canEditSbom } from "@/lib/auth/roles";
+import { useProducts } from "@/hooks/use-products";
+import type { Product as ProductRecord } from "@/lib/products";
+import { DeleteProductButton, ProductForm, ReleasesPanel } from "@/components/vsoc/ProductEditor";
+import { Button } from "@/components/ui/button";
 import { SbomPanel, sbomListQuery } from "@/components/vsoc/SbomPanel";
-import { band, products, riskScore } from "@/lib/data";
+import { band, riskScore } from "@/lib/data";
 import { useFindings } from "@/hooks/use-findings";
 import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/products/$id")({
-  loader: ({ params }) => {
-    const p = products.find((x) => x.id === params.id);
-    if (!p) throw notFound();
-    return p;
-  },
-  head: ({ loaderData }) => ({
+  head: () => ({
     meta: [
-      { title: `${loaderData?.name ?? "Product"} — vSOC` },
-      {
-        name: "description",
-        content: `Risk, SBOM and findings for ${loaderData?.name ?? "this product"}.`,
-      },
-      { property: "og:title", content: `${loaderData?.name ?? "Product"} — vSOC` },
+      { title: "Product — vSOC" },
+      { name: "description", content: "Risk, releases, SBOM and findings for one product." },
+      { property: "og:title", content: "Product — vSOC" },
       { property: "og:description", content: "Per-product security posture." },
     ],
   }),
@@ -28,8 +25,33 @@ export const Route = createFileRoute("/_authenticated/products/$id")({
 });
 
 function Product() {
-  const p = Route.useLoaderData();
+  const { id } = Route.useParams();
+  const { products, isLoading, error } = useProducts();
+  const p = products.find((x) => x.id === id);
+  if (!p)
+    return (
+      <>
+        <Link to="/products" className="text-xs text-muted-foreground hover:text-primary">
+          ← Products & SBOM management
+        </Link>
+        <Panel className="mt-4">
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            {isLoading
+              ? "Loading product…"
+              : error
+                ? `Could not load products: ${error}`
+                : `No product with id ${id}.`}
+          </p>
+        </Panel>
+      </>
+    );
+  return <ProductPage p={p} />;
+}
+
+function ProductPage({ p }: { p: ProductRecord }) {
   const { user } = useRouteContext({ from: "/_authenticated" });
+  const [editing, setEditing] = useState(false);
+  const canEdit = canEditProducts(user);
   const { findings, isLoading } = useFindings();
   const sboms = useQuery(sbomListQuery(p.id));
   const latest = sboms.data?.[0];
@@ -46,8 +68,22 @@ function Product() {
       <PageHeader
         eyebrow={latest ? `${p.type} · SBOM ${latest.release}` : `${p.type} · no SBOM yet`}
         title={p.name}
-        right={<IntelStatus />}
+        desc={[`${p.criticality} importance`, p.description].filter(Boolean).join(" · ")}
+        right={
+          <div className="flex items-center gap-2">
+            {canEdit && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                  Edit
+                </Button>
+                <DeleteProductButton product={p} />
+              </>
+            )}
+            <IntelStatus />
+          </div>
+        }
       />
+      {editing && <ProductForm product={p} onClose={() => setEditing(false)} />}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat
           label="Risk"
@@ -105,6 +141,13 @@ function Product() {
             </DataTable>
           )}
         </Panel>
+      </div>
+      <div className="mt-4">
+        <ReleasesPanel
+          product={p}
+          sbomReleases={new Set((sboms.data ?? []).map((s) => s.release))}
+          canEdit={canEdit}
+        />
       </div>
       <div className="mt-4">
         <SbomPanel productId={p.id} firmware={p.firmware} canEdit={canEditSbom(user)} />

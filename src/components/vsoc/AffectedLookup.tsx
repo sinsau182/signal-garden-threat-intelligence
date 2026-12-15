@@ -4,15 +4,16 @@ import { Link } from "@tanstack/react-router";
 import { findAffected } from "@/lib/sbom.functions";
 import { groupAffected, normalizeAdvisoryId } from "@/lib/affected";
 import { isHighPriority } from "@/lib/priority";
-import { products } from "@/lib/data";
+import { useProducts } from "@/hooks/use-products";
+import { productName as nameIn } from "@/lib/products";
 import { DataTable, Panel, Stat, Tag } from "@/components/vsoc/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-const productName = (id: string) => products.find((p) => p.id === id)?.name ?? id;
-
 /** Search one CVE or advisory and list every product release that contains it. */
 export function AffectedLookup({ initial }: { initial?: string | undefined }) {
+  const { products } = useProducts();
+  const productName = (id: string) => nameIn(products, id);
   const [text, setText] = useState(initial ?? "");
   const [id, setId] = useState<string | null>(initial ? normalizeAdvisoryId(initial) : null);
   const [invalid, setInvalid] = useState(false);

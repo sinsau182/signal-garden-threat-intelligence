@@ -4,6 +4,14 @@
 import * as z from "zod";
 import { topology as defaultTopology, type Topology } from "@/lib/topology";
 import type { Sev } from "@/lib/data";
+import {
+  EVENT_VECTOR_KEY,
+  interfaceVector,
+  taxonomy as defaultTaxonomy,
+  vectorTotals,
+  type Taxonomy,
+  type VectorTotals,
+} from "@/lib/attack-vectors";
 
 export const FLEET_MAX_BYTES = 1024 * 1024;
 export const FLEET_MAX_VEHICLES = 500;
@@ -187,6 +195,15 @@ export function prepareBatch(
       rejected.push({ kind: "securityEvent", index, reason: placement.error });
       continue;
     }
+    const named = e.context[EVENT_VECTOR_KEY];
+    if (named !== undefined && !defaultTaxonomy.vectors.has(named)) {
+      rejected.push({
+        kind: "securityEvent",
+        index,
+        reason: `context.${EVENT_VECTOR_KEY}: unknown attack vector ${named}`,
+      });
+      continue;
+    }
     if (events.has(e.eventId)) {
       inBatchDuplicates++;
       continue;
@@ -220,14 +237,61 @@ export function prepareBatch(
 // ---------- Read model for the Vehicle logs & IDS page ----------
 
 export type FleetVehicle = FleetVehicleRow & { last_seen: string; online: boolean };
-export type IdsEvent = IdsEventRow & { id: number; received_at: string };
+export type IdsEvent = IdsEventRow & {
+  id: number;
+  received_at: string;
+  /** Attack vector id (config/attack-vectors.json), resolved on read; null when unknown. */
+  attack_vector: string | null;
+};
 export type FleetOverview = {
   vehicles: FleetVehicle[];
   events: IdsEvent[];
   /** Security events per severity in the last 24 hours (sum of `count`). */
   last24h: Record<Sev, number>;
+  /** The same events per attack vector group and vector (sum of `count`). */
+  last24hVectors: VectorTotals;
   generatedAt: string;
 };
+
+/**
+ * Attack vector of a stored event, in order of trust: the vector the sensor named in
+ * context.attackVector, the vector of the interface it came through, the vector of the kind of
+ * network it was seen on (CAN, Ethernet). Null when the event names none of these.
+ * Resolved on read so older events and topology edits are covered without a migration.
+ */
+export function eventAttackVector(
+  e: Pick<IdsEventRow, "platform" | "interface_id" | "network_id" | "context">,
+  t: Topology = defaultTopology,
+  tax: Taxonomy = defaultTaxonomy,
+): string | null {
+  const named = e.context?.[EVENT_VECTOR_KEY];
+  if (named && tax.vectors.has(named)) return named;
+  const vehicle = t.vehicles.find((v) => v.id === e.platform);
+  if (!vehicle) return null;
+  if (e.interface_id) {
+    for (const ecu of vehicle.ecus) {
+      const iface = ecu.interfaces.find((f) => f.id === e.interface_id);
+      if (iface) return interfaceVector(iface, tax)?.id ?? null;
+    }
+  }
+  if (e.network_id) {
+    const net = vehicle.networks.find((n) => n.id === e.network_id);
+    if (net) return tax.byKind.get(net.kind)?.id ?? null;
+  }
+  return null;
+}
+
+/** Sum of `count` per attack vector group and vector. */
+export function eventVectorTotals(
+  events: Pick<IdsEventRow, "platform" | "interface_id" | "network_id" | "context" | "count">[],
+  t: Topology = defaultTopology,
+  tax: Taxonomy = defaultTaxonomy,
+): VectorTotals {
+  return vectorTotals(
+    events.map((e) => ({ vector: eventAttackVector(e, t, tax), weight: e.count })),
+    tax,
+  );
+}
 
 export const isOnline = (lastSeen: string, now = Date.now()) =>
   now - Date.parse(lastSeen) < FLEET_OFFLINE_MS;

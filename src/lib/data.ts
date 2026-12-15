@@ -1,37 +1,15 @@
 // Seed data so the vSOC is alive before live feeds/database are wired.
 export type Sev = "critical" | "high" | "medium" | "low";
 
+/** Product importance (xNexus "asset criticality"). */
+export const CRITICALITIES = ["high", "medium", "low"] as const;
+export type Criticality = (typeof CRITICALITIES)[number];
+
 /**
- * The product register: identity only. Everything measured about a product (components,
- * findings, KEV, risk) comes from its latest uploaded SBOM. `firmware` is the release the
- * upload form suggests; the release actually analysed is the SBOM's.
+ * Score multiplier per product importance. Medium is neutral, so a medium product scores
+ * exactly as before; a high one moves up the fix-first list and a low one moves down.
  */
-export const products = [
-  {
-    id: "p-ivi-700",
-    name: "IVI-700 Infotainment",
-    type: "Head unit",
-    firmware: "4.2.1",
-  },
-  {
-    id: "p-tcu-200",
-    name: "TCU-200 Telematics",
-    type: "Telematics",
-    firmware: "2.9.0",
-  },
-  {
-    id: "p-bms-050",
-    name: "BMS-050 Battery Mgmt",
-    type: "ECU",
-    firmware: "1.14.3",
-  },
-  {
-    id: "p-evse-310",
-    name: "EVSE-310 Charger",
-    type: "Charging",
-    firmware: "3.0.7",
-  },
-];
+export const CRITICALITY_WEIGHT: Record<Criticality, number> = { high: 1.25, medium: 1, low: 0.75 };
 
 export type Finding = {
   cve: string;
@@ -47,15 +25,28 @@ export type Finding = {
   fix: string;
   status: string;
   sla: number;
+  /** Importance of the finding's product (products table); medium when unknown. */
+  criticality?: Criticality | undefined;
 };
 
-/** Our differentiator: explainable composite risk score (0-100). */
+/**
+ * Our differentiator: explainable composite risk score (0-100), used to rank what to fix
+ * first. Exploit signals (CVSS, EPSS, KEV, actor), placement (exposure, reach) and the
+ * importance of the product the finding is in (CRITICALITY_WEIGHT).
+ */
 export function riskScore(
-  f: Pick<Finding, "cvss" | "epss" | "kev" | "actor" | "exposure" | "reach">,
+  f: Pick<Finding, "cvss" | "epss" | "kev" | "actor" | "exposure" | "reach" | "criticality">,
 ) {
   const raw =
-    f.cvss * (1 + f.epss) * (f.kev ? 1.5 : 1) * f.exposure * (f.actor ? 1.3 : 1) * f.reach;
-  // Max theoretical raw ≈ 10*2*1.5*1.5*1.3*1 = 58.5
+    f.cvss *
+    (1 + f.epss) *
+    (f.kev ? 1.5 : 1) *
+    f.exposure *
+    (f.actor ? 1.3 : 1) *
+    f.reach *
+    CRITICALITY_WEIGHT[f.criticality ?? "medium"];
+  // Max theoretical raw for a medium product ≈ 10*2*1.5*1.5*1.3*1 = 58.5; a high-importance
+  // product can pass it and is capped at 100.
   return Math.min(100, Math.round((raw / 58.5) * 100));
 }
 export function band(score: number): Sev {
@@ -64,41 +55,6 @@ export function band(score: number): Sev {
   if (score >= 20) return "medium";
   return "low";
 }
-
-export const actors = [
-  {
-    name: "APT41",
-    origin: "CN",
-    motivation: "Espionage / financial",
-    sector: true,
-    cves: ["CVE-2021-44228", "CVE-2014-0160"],
-    techniques: ["T1190", "T1059", "T1505", "T1078"],
-  },
-  {
-    name: "Lazarus Group",
-    origin: "KP",
-    motivation: "Financial",
-    sector: true,
-    cves: ["CVE-2021-44228", "CVE-2024-3094"],
-    techniques: ["T1190", "T1195", "T1566", "T1486"],
-  },
-  {
-    name: "Sandworm",
-    origin: "RU",
-    motivation: "Sabotage",
-    sector: true,
-    cves: ["CVE-2016-5195"],
-    techniques: ["T1068", "T0866", "T0831", "T1485"],
-  },
-  {
-    name: "FIN7",
-    origin: "—",
-    motivation: "Financial",
-    sector: false,
-    cves: [],
-    techniques: ["T1566", "T1059", "T1055"],
-  },
-];
 
 export const cases = [
   {

@@ -23,3 +23,8 @@
 - [ ] SBOM: CPE matching via NVD, XML/tag-value/SPDX 3.0/Yocto/spreadsheet formats, manual corrections with approval, merging sources, product registry in the database
 - [x] Very detailed proposal document
 - [x] Plan: add Stack, Actors, User flows, Data flow, Sequence sections
+- [x] Attack vector taxonomy (xNexus gap 1): `config/attack-vectors.json`, five groups; topology interfaces tagged; IDS events, attack-path entries and intel items resolve a vector; 24h breakdown on Vehicle logs, vector column, path filter, intel tags
+- [x] Attack vectors on the dashboard: distribution per group and 12-month trend for IDS detections and clear web incidents; per-vector filter on Vehicle logs
+- [x] Clear web incidents (xNexus 4.2): curated automotive incidents and news (migration 0006, 8 public seed incidents), analyst add/edit/delete, promote from feed items, fleet join (IDS detections on the same vector, exposed platforms, CVEs in our SBOMs) with relevance and reasons, Excel export
+- [ ] Attack vectors next: vector on findings and PSIRT cases, WP.29 Annex 5 and Auto-ISAC ATM mapping of IDS categories
+- [ ] Clear web next: analyst feedback on relevance, environment profiles, affected OEM/model matching once vehicles carry a brand

@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from "@/lib/auth/middleware";
 import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { INTEL_FEEDS, ON_DEMAND, validateFeed, type FeedCheck } from "@/lib/intel-feeds";
 import { INTEL_KINDS, type IntelKind } from "@/lib/intel-parsers";
+import { rowToActor, type ThreatActor } from "@/lib/threat-actors";
 import { feeds, isFeedActive, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 import {
   UPSTREAM,
@@ -302,6 +303,22 @@ export type IntelItemRow = {
   severity: string | null;
   summary: string | null;
 };
+
+/** MITRE ATT&CK groups stored by the "attack" feed (Threat intel › Actors). */
+export const listThreatActors = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async (): Promise<{ actors: ThreatActor[]; error: string | null }> => {
+    const { data, error } = await (
+      await import("@/integrations/supabase/client.server")
+    ).supabaseAdmin
+      .from("intel_items" as never)
+      .select("item_id, title, url, cves, summary, data")
+      .eq("source_id", "attack")
+      .eq("kind", "actor")
+      .limit(2000);
+    if (error) return { actors: [], error: error.message };
+    return { actors: (data as never[]).map(rowToActor), error: null };
+  });
 
 /** Items stored by the feed adapters, newest first. */
 export const listIntelItems = createServerFn({ method: "GET" })

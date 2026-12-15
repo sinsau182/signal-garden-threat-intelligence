@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Download } from "lucide-react";
-import { products } from "@/lib/data";
+import { useProducts } from "@/hooks/use-products";
 import { topology } from "@/lib/topology";
 import { REQUIREMENTS, STANDARDS, standardName, type StandardId } from "@/lib/compliance";
 import {
@@ -39,6 +39,7 @@ const AUTO_REQS = REQUIREMENTS.filter((r) => AUTO_CHECKS[r.id]);
 export function ProductCompliance() {
   const evidence = useQuery(complianceEvidenceQuery);
   const { findings, isLoading } = useFindings();
+  const { products } = useProducts();
   const [standard, setStandard] = useState<StandardId | "">("");
   const [inScopeOnly, setInScopeOnly] = useState(true);
 
@@ -66,7 +67,7 @@ export function ProductCompliance() {
       );
       return { product: p, evidence: e, results, score: scoreResults([...results.values()]) };
     });
-  }, [evidence.data, findings]);
+  }, [evidence.data, findings, products]);
 
   if (evidence.isLoading || isLoading)
     return (

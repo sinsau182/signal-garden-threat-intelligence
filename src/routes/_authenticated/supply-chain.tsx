@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { products, suppliers } from "@/lib/data";
+import { suppliers } from "@/lib/data";
+import { useProducts } from "@/hooks/use-products";
 import { useFindings } from "@/hooks/use-findings";
 import { Bar, DataTable, PageHeader, Panel, Stat, Tag } from "@/components/vsoc/ui";
 
@@ -83,6 +84,7 @@ const SUP: Record<string, string> = {
 const compSupplier = (c: string) => SUP[c] ?? "Other";
 
 function DepGraph() {
+  const { products } = useProducts();
   const { findings } = useFindings();
   if (findings.length === 0)
     return (

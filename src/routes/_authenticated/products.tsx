@@ -1,9 +1,20 @@
-import { createFileRoute, Link, Outlet, useMatchRoute } from "@tanstack/react-router";
-import { products, riskScore } from "@/lib/data";
+import { useState } from "react";
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  useMatchRoute,
+  useRouteContext,
+} from "@tanstack/react-router";
+import { riskScore } from "@/lib/data";
+import { canEditProducts } from "@/lib/auth/roles";
+import { useProducts } from "@/hooks/use-products";
+import { ProductForm } from "@/components/vsoc/ProductEditor";
+import { Button } from "@/components/ui/button";
 import { productStats } from "@/lib/findings";
 import { useFindings } from "@/hooks/use-findings";
 import { useLatestSboms } from "@/hooks/use-product-sboms";
-import { Bar, PageHeader, Tag } from "@/components/vsoc/ui";
+import { Bar, PageHeader, Panel, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/products")({
   head: () => ({
@@ -22,6 +33,9 @@ export const Route = createFileRoute("/_authenticated/products")({
 
 function Products() {
   const m = useMatchRoute();
+  const { user } = useRouteContext({ from: "/_authenticated" });
+  const { products, isLoading: productsLoading, error } = useProducts();
+  const [adding, setAdding] = useState(false);
   const { findings, isLoading } = useFindings();
   const { byProduct, isLoading: sbomsLoading } = useLatestSboms();
   if (m({ to: "/products/$id", fuzzy: true })) return <Outlet />;
@@ -32,7 +46,22 @@ function Products() {
         eyebrow="Assets"
         title="Products & SBOM management"
         desc="Everything in the vSOC maps back to a product, release and SBOM. Open a product to file SBOMs (CycloneDX, SPDX or spreadsheets) and see matched vulnerabilities."
+        right={
+          canEditProducts(user) && <Button onClick={() => setAdding(true)}>Add product</Button>
+        }
       />
+      {adding && <ProductForm onClose={() => setAdding(false)} />}
+      {(productsLoading || error || products.length === 0) && (
+        <Panel>
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            {productsLoading
+              ? "Loading products…"
+              : error
+                ? `Could not load products: ${error}. Apply migration 0007_products.`
+                : "No products yet. Add your first product to start filing SBOMs."}
+          </p>
+        </Panel>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         {products.map((p) => {
           const sbom = byProduct.get(p.id);
@@ -47,8 +76,14 @@ function Products() {
             >
               <div className="flex items-start justify-between">
                 <div>
-                  <div className="label-caps">{p.type}</div>
+                  <div className="label-caps">
+                    {p.type} · {p.criticality} importance
+                  </div>
                   <h3 className="mt-1 text-lg font-semibold">{p.name}</h3>
+                  <div className="text-[11px] text-muted-foreground">
+                    {p.releases.length} release{p.releases.length === 1 ? "" : "s"}
+                    {p.firmware ? ` · current ${p.firmware}` : ""}
+                  </div>
                 </div>
                 {sbom ? (
                   <Tag tone="intel">SBOM {sbom.release}</Tag>

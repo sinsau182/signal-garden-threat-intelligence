@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth/middleware";
 import {
+  eventAttackVector,
+  eventVectorTotals,
   isOnline,
   severityTotals,
   type FleetOverview,
@@ -33,7 +35,7 @@ export const getFleetOverview = createServerFn({ method: "GET" })
       .limit(data.limit);
     let recent = admin
       .from("ids_events" as never)
-      .select("severity, count")
+      .select("severity, count, platform, interface_id, network_id, context")
       .gte("occurred_at", since)
       .limit(10_000);
     if (data.vehicleId) {
@@ -52,14 +54,22 @@ export const getFleetOverview = createServerFn({ method: "GET" })
     for (const r of [vehicles, evts, totals])
       if (r.error) throw new Error(`Could not load fleet data: ${r.error.message}`);
 
+    const recentRows = totals.data as unknown as Pick<
+      IdsEvent,
+      "severity" | "count" | "platform" | "interface_id" | "network_id" | "context"
+    >[];
     const now = Date.now();
     return {
       vehicles: (vehicles.data as unknown as Omit<FleetVehicle, "online">[]).map((v) => ({
         ...v,
         online: isOnline(v.last_seen, now),
       })),
-      events: evts.data as unknown as IdsEvent[],
-      last24h: severityTotals(totals.data as unknown as Pick<IdsEvent, "severity" | "count">[]),
+      events: (evts.data as unknown as Omit<IdsEvent, "attack_vector">[]).map((e) => ({
+        ...e,
+        attack_vector: eventAttackVector(e),
+      })),
+      last24h: severityTotals(recentRows),
+      last24hVectors: eventVectorTotals(recentRows),
       generatedAt: new Date(now).toISOString(),
     };
   });

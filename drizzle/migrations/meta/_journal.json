@@ -43,6 +43,20 @@
       "when": 1797422400000,
       "tag": "0005_fleet_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797768000000,
+      "tag": "0006_clear_web_incidents",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797854400000,
+      "tag": "0007_products",
+      "breakpoints": true
     }
   ]
 }

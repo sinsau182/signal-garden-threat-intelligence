@@ -57,3 +57,31 @@ network, ECU or duplicate id) fails at start-up. It also holds each ECU's Tier-1
 and the `regulations` (compliance catalog ids: `cra`, `r155`, `r156`, `iso21434`, ...) that
 apply to each vehicle and product line; the relationship graph draws both. Tests: `src/test/topology.test.ts`.
 After editing, rebuild the graph (Threat Intel › Graph › "Rebuild from PostgreSQL").
+
+## `attack-vectors.json` — attack vector taxonomy
+
+Where an attack enters or travels, in five groups: backend cloud, fleet cloud, long-range
+wireless, short-range wireless and in-vehicle. Loaded and checked only through
+`src/lib/attack-vectors.ts`; never hard-code a vector list elsewhere. Tests:
+`src/test/attack-vectors.test.ts`.
+
+| Field      | Required | Meaning                                                                                                              |
+| ---------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `id`       | yes      | Stable kebab-case key, stored in IDS event context and shown in the UI. Never rename: add a new entry instead.       |
+| `name`     | yes      | Display name.                                                                                                        |
+| `groups`   | yes      | One or more group ids. A vector in two groups (for example OTA) counts in both.                                      |
+| `exposure` | yes      | `remote` · `adjacent` · `local` · `physical`, the same scale as topology interfaces.                                 |
+| `kinds`    | no       | Topology interface or network kinds that resolve to this vector by default. Each kind belongs to one vector at most. |
+| `keywords` | no       | Whole-word, case-insensitive phrases that tag threat intel items. Avoid short words that mean other things in IT.    |
+
+How each record gets its vector:
+
+- **Topology interface**: its `attackVector` in `vehicle-topology.json`, else the vector owning its `kind`. Kinds with no
+  single meaning (`backend`, `radio`) need the explicit tag. An unknown tag fails at start-up.
+- **IDS event**: `context.attackVector` sent by the sensor (an unknown id rejects the event at ingest), else its
+  interface's vector, else the vector of its network's kind (CAN, Ethernet). Resolved when read, so no database column.
+- **Attack path**: the vector of its entry interface.
+- **Intel item**: every vector whose keywords appear in its title or summary.
+- **Clear web incident**: tagged by the analyst (Threat intel › Clear web incidents), or pre-filled from the
+  keywords when promoted from a feed item. Its relevance comes from IDS events on the same vectors in the last
+  30 days, platforms whose interfaces expose them, and its CVEs in our SBOMs (`src/lib/clear-web.ts`).

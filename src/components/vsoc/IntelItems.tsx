@@ -7,6 +7,8 @@ import { INTEL_KINDS, type IntelKind } from "@/lib/intel-parsers";
 import { feeds } from "@/lib/feed-registry";
 import { fileStamp, writeWorkbook } from "@/lib/export";
 import { DataTable, Panel, Tag } from "@/components/vsoc/ui";
+import { VectorTag } from "@/components/vsoc/AttackVectors";
+import { classifyText } from "@/lib/attack-vectors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -64,6 +66,9 @@ export function IntelItems({ ourCves }: { ourCves: ReadonlySet<string> }) {
                     CVEs: r.cves.join(", "),
                     "Affects us": r.cves.some((c) => ourCves.has(c)) ? "yes" : "",
                     Severity: r.severity,
+                    "Attack vectors": classifyText(`${r.title} ${r.summary ?? ""}`)
+                      .map((v) => v.id)
+                      .join(", "),
                     URL: r.url,
                     Summary: r.summary,
                   })),
@@ -165,6 +170,7 @@ export function IntelItems({ ourCves }: { ourCves: ReadonlySet<string> }) {
                           {r.summary}
                         </div>
                       )}
+                      <IntelVectors text={`${r.title} ${r.summary ?? ""}`} />
                     </td>
                     <td className="max-w-48 font-mono text-[10px]">
                       {r.cves.slice(0, 4).map((c) => (
@@ -255,5 +261,18 @@ function IocLookup() {
         </ul>
       )}
     </Panel>
+  );
+}
+
+/** Attack vectors the item text mentions (keyword match, config/attack-vectors.json). */
+function IntelVectors({ text }: { text: string }) {
+  const vectors = classifyText(text);
+  if (vectors.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {vectors.slice(0, 4).map((v) => (
+        <VectorTag key={v.id} id={v.id} />
+      ))}
+    </div>
   );
 }

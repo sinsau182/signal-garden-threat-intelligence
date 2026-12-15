@@ -10,7 +10,9 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
-import { band, products, riskScore } from "@/lib/data";
+import { band, riskScore } from "@/lib/data";
+import { useProducts } from "@/hooks/use-products";
+import { productName } from "@/lib/products";
 import { useFindings } from "@/hooks/use-findings";
 import { PRIORITY_SHORT, priorityReasons, priorityRules } from "@/lib/priority";
 import { IntelStatus } from "@/components/vsoc/IntelStatus";
@@ -42,6 +44,7 @@ export const Route = createFileRoute("/_authenticated/vulnerabilities")({
 const lifecycle = ["Open", "Triage", "In remediation", "Not affected (VEX)", "Fixed"];
 
 function Vulns() {
+  const { products } = useProducts();
   const { findings } = useFindings();
   const [kevOnly, setKevOnly] = useState(false);
   const [highOnly, setHighOnly] = useState(false);
@@ -138,6 +141,11 @@ function Vulns() {
                   <td className="space-x-1">
                     {f.kev && <Tag tone="critical">KEV</Tag>}
                     {f.actor && <Tag tone="intel">actor</Tag>}
+                    {(f.criticality ?? "medium") !== "medium" && (
+                      <Tag tone={(f.criticality ?? "medium") === "high" ? "high" : "muted"}>
+                        {f.criticality ?? "medium"} importance
+                      </Tag>
+                    )}
                   </td>
                   <td className="text-xs text-muted-foreground">{f.status}</td>
                 </tr>
@@ -196,7 +204,7 @@ function Vulns() {
               </div>
               <div className="mt-3 text-sm">
                 <span className="label-caps">Affects</span>
-                <div>{products.find((p) => p.id === selected.product)?.name}</div>
+                <div>{productName(products, selected.product)}</div>
                 <button
                   type="button"
                   className="mt-1 text-xs text-primary hover:underline"

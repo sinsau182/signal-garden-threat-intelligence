@@ -19,7 +19,15 @@ import {
   type Feasibility,
   type PotentialFactor,
 } from "@/lib/attack-tree";
-import { riskValue, type Exposure, type Impact, type RiskMatrix } from "@/lib/topology";
+import {
+  riskValue,
+  topology as defaultTopology,
+  type Exposure,
+  type Impact,
+  type RiskMatrix,
+  type Topology,
+} from "@/lib/topology";
+import { interfaceVector, type AttackVector } from "@/lib/attack-vectors";
 
 export const STEP_STATUSES = ["theoretical", "exploitable", "observed"] as const;
 export type StepStatus = (typeof STEP_STATUSES)[number];
@@ -65,6 +73,19 @@ export type AttackPath = {
   decidedBy: string | null;
   decidedAt: string | null;
 };
+
+/** Attack vector of the path's entry interface; null when the interface left the topology. */
+export function pathEntryVector(
+  p: Pick<AttackPath, "vehicleId" | "entry">,
+  t: Topology = defaultTopology,
+): AttackVector | null {
+  const vehicle = t.vehicles.find((v) => v.id === p.vehicleId);
+  for (const ecu of vehicle?.ecus ?? []) {
+    const iface = ecu.interfaces.find((f) => f.id === p.entry.interfaceId);
+    if (iface) return interfaceVector(iface);
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------- identity
 

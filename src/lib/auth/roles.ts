@@ -61,3 +61,18 @@ export const ATTACK_TREE_EDITOR_ROLES: readonly Role[] = [
 ];
 export const canEditAttackTrees = (user: Pick<SessionUser, "roles">) =>
   hasAnyRole(user, ATTACK_TREE_EDITOR_ROLES);
+
+/** Roles that may curate clear web incidents (threat intel analysts and PSIRT). */
+export const INCIDENT_EDITOR_ROLES: readonly Role[] = [
+  "vsoc-analyst",
+  "psirt-lead",
+  "product-security-engineer",
+  ...ADMIN_ROLES,
+];
+export const canEditIncidents = (user: Pick<SessionUser, "roles">) =>
+  hasAnyRole(user, INCIDENT_EDITOR_ROLES);
+
+/** Roles that may add, edit and delete products and releases (same people who file SBOMs). */
+export const PRODUCT_EDITOR_ROLES: readonly Role[] = SBOM_EDITOR_ROLES;
+export const canEditProducts = (user: Pick<SessionUser, "roles">) =>
+  hasAnyRole(user, PRODUCT_EDITOR_ROLES);

@@ -152,6 +152,13 @@ components:
         context:
           type: object
           maxProperties: 20
+          description: >-
+            Free key/value detail. One key is reserved: `attackVector`, an attack vector id from
+            config/attack-vectors.json (for example `can-bus` or `bluetooth`). Set it when the
+            sensor knows the vector; an unknown id rejects the event. Without it the vSOC derives
+            the vector from `interfaceId`, then from the kind of `networkId`.
+          properties:
+            attackVector: { type: string, pattern: "^[a-z0-9][a-z0-9-]{1,62}$" }
           additionalProperties: { type: string, maxLength: 200 }
           default: {}
         count: { type: integer, minimum: 1, default: 1 }

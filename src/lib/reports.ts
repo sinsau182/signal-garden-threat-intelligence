@@ -4,7 +4,7 @@
  * into XLSX and PDF in the browser (export.ts). VEX documents (CSAF 2.0, CycloneDX
  * 1.6) are built from findings. Pure and client-safe.
  */
-import { band, products, riskScore, type Finding } from "@/lib/data";
+import { band, riskScore, type Finding } from "@/lib/data";
 import { STATUS_LABEL, standardName, summarise, type AssessedRequirement } from "@/lib/compliance";
 import {
   allNodes,
@@ -41,10 +41,21 @@ export type Report = {
 
 export type ReportFinding = Finding & { live?: boolean };
 
-const productName = (id: string) => products.find((p) => p.id === id)?.name ?? id;
+/** What the reports need to know about a product (the product register, src/lib/products.ts). */
+export type ProductRef = { id: string; name: string; type?: string; firmware?: string };
+
+/** Display name of a product id; the id itself when the product is not registered. */
+const namer =
+  (products: readonly ProductRef[] = []) =>
+  (id: string) =>
+    products.find((p) => p.id === id)?.name ?? id;
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
 
-function findingsTable(list: readonly ReportFinding[], name = "Findings"): ReportTable {
+function findingsTable(
+  list: readonly ReportFinding[],
+  name = "Findings",
+  productName: (id: string) => string = (id) => id,
+): ReportTable {
   return {
     name,
     head: [
@@ -160,6 +171,8 @@ export type ReportInput = {
     status: string;
     cadence: string;
   }[];
+  /** The product register; every report names products through it. */
+  products?: readonly ProductRef[];
   generatedBy?: string | null;
   now?: Date;
 };
@@ -219,6 +232,8 @@ export type ReportTypeId = (typeof REPORT_TYPES)[number]["id"];
 
 export function buildReport(type: ReportTypeId, input: ReportInput): Report {
   const sbomOf = (id: string) => input.sboms?.find((x) => x.product_id === id);
+  const products = input.products ?? [];
+  const productName = namer(products);
   const meta = REPORT_TYPES.find((r) => r.id === type)!;
   const now = input.now ?? new Date();
   const base = {
@@ -266,7 +281,10 @@ export function buildReport(type: ReportTypeId, input: ReportInput): Report {
           { heading: "Compliance by standard", table: complianceSummaryTable(input.requirements) },
           {
             heading: "Top 10 findings",
-            table: { ...findingsTable(fs), rows: findingsTable(fs).rows.slice(0, 10) },
+            table: {
+              ...findingsTable(fs, "Findings", productName),
+              rows: findingsTable(fs, "Findings", productName).rows.slice(0, 10),
+            },
           },
         ],
       };
@@ -297,7 +315,7 @@ export function buildReport(type: ReportTypeId, input: ReportInput): Report {
               ],
             ],
           },
-          { heading: "Findings", table: findingsTable(fs) },
+          { heading: "Findings", table: findingsTable(fs, "Findings", productName) },
         ],
       };
     case "compliance-matrix":
@@ -340,7 +358,7 @@ export function buildReport(type: ReportTypeId, input: ReportInput): Report {
               head: ["Product", "Type", "SBOM release", "Components", "Open findings", "KEV"],
               rows: products.map((p) => [
                 p.name,
-                p.type,
+                p.type ?? "",
                 sbomOf(p.id)?.release ?? "no SBOM",
                 sbomOf(p.id)?.component_count ?? "no SBOM",
                 fs.filter((f) => f.product === p.id).length,
@@ -372,11 +390,11 @@ export function buildReport(type: ReportTypeId, input: ReportInput): Report {
           },
           {
             heading: "Known exploited vulnerabilities in our products",
-            table: findingsTable(kev, "KEV findings"),
+            table: findingsTable(kev, "KEV findings", productName),
           },
           {
             heading: "Findings past their remediation SLA",
-            table: findingsTable(overdue, "Overdue"),
+            table: findingsTable(overdue, "Overdue", productName),
           },
         ],
       };
@@ -427,7 +445,12 @@ export function buildReport(type: ReportTypeId, input: ReportInput): Report {
 }
 
 /** TARA attack path report for one attack tree. */
-export function attackTreeReport(tree: AttackTree, generatedBy: string | null = null): Report {
+export function attackTreeReport(
+  tree: AttackTree,
+  generatedBy: string | null = null,
+  products: readonly ProductRef[] = [],
+): Report {
+  const productName = namer(products);
   const threat = (code: string | null) =>
     code ? `${code} ${R155_THREATS.find(([c]) => c === code)?.[1] ?? ""}`.trim() : "";
   const fz = (f: ReturnType<typeof feasibility>) => (f ? FEASIBILITY_LABEL[f] : "unrated");
@@ -692,15 +715,22 @@ const CSAF_STATUS: Record<VexState, string> = {
   under_investigation: "under_investigation",
 };
 
-const productVersionId = (f: Pick<Finding, "product">) => {
+const versionIdOf = (products: readonly ProductRef[]) => (f: Pick<Finding, "product">) => {
   const p = products.find((x) => x.id === f.product);
-  return `${f.product}@${p?.firmware ?? "unknown"}`;
+  return `${f.product}@${p?.firmware || "unknown"}`;
 };
 
 export type VexPublisher = { name: string; namespace: string };
 
 /** CSAF 2.0 VEX document (profile "csaf_vex"), one vulnerability entry per CVE. */
-export function toCsafVex(findings: readonly Finding[], publisher: VexPublisher, now = new Date()) {
+export function toCsafVex(
+  findings: readonly Finding[],
+  publisher: VexPublisher,
+  now = new Date(),
+  products: readonly ProductRef[] = [],
+) {
+  const productVersionId = versionIdOf(products);
+  const productName = namer(products);
   const date = now.toISOString();
   const byCve = new Map<string, Finding[]>();
   for (const f of findings) byCve.set(f.cve, [...(byCve.get(f.cve) ?? []), f]);
@@ -768,7 +798,9 @@ export function toCycloneDxVex(
   findings: readonly Finding[],
   now = new Date(),
   serial = crypto.randomUUID(),
+  products: readonly ProductRef[] = [],
 ) {
+  const productVersionId = versionIdOf(products);
   const ref = (f: Finding) => `${productVersionId(f)}/${f.component}@${f.version}`;
   const components = [...new Map(findings.map((f) => [ref(f), f])).entries()].map(([r, f]) => ({
     type: "library",

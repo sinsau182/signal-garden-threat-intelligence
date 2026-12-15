@@ -134,13 +134,15 @@
               "id": "if-tcu-backend",
               "name": "OEM backend (MQTT over TLS)",
               "kind": "backend",
-              "exposure": "remote"
+              "exposure": "remote",
+              "attackVector": "telematics-backend"
             },
             {
               "id": "if-tcu-gnss",
               "name": "GNSS receiver",
               "kind": "radio",
-              "exposure": "adjacent"
+              "exposure": "adjacent",
+              "attackVector": "gnss"
             }
           ]
         },
@@ -176,7 +178,8 @@
               "id": "if-ivi-apps",
               "name": "Third-party app store",
               "kind": "backend",
-              "exposure": "remote"
+              "exposure": "remote",
+              "attackVector": "app-marketplace"
             }
           ]
         },
@@ -244,7 +247,8 @@
               "id": "if-bcm-key",
               "name": "Keyless entry (UWB / LF)",
               "kind": "radio",
-              "exposure": "adjacent"
+              "exposure": "adjacent",
+              "attackVector": "key-fob"
             }
           ]
         }

@@ -3,10 +3,14 @@ import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query"
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Car } from "lucide-react";
 import { DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
+import { VectorBreakdown, VectorSelect, VectorTag } from "@/components/vsoc/AttackVectors";
+import { taxonomy } from "@/lib/attack-vectors";
 import { getFleetOverview } from "@/lib/fleet.functions";
 import { IDS_SEVERITIES, type FleetVehicle, type IdsEvent } from "@/lib/fleet";
 import { topologyIndex } from "@/lib/topology";
-import { products, type Sev } from "@/lib/data";
+import type { Sev } from "@/lib/data";
+import { useProducts } from "@/hooks/use-products";
+import { productName } from "@/lib/products";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/vehicle-logs")({
@@ -36,18 +40,26 @@ const fleetQuery = (vehicleId: string | null) =>
   });
 
 const topo = topologyIndex();
-const productName = new Map(products.map((p) => [p.id, p.name]));
 
 // UNECE R155 7.2.2.4 (monitor and detect attacks), CRA Annex I.I(2)(l) (security logging).
 function VehicleLogs() {
   const [vehicle, setVehicle] = useState<string | null>(null);
   const [sev, setSev] = useState<Sev | null>(null);
+  const [vector, setVector] = useState("");
   const q = useQuery(fleetQuery(vehicle));
   const data = q.data;
 
   const events = useMemo(
-    () => (data?.events ?? []).filter((e) => !sev || e.severity === sev),
-    [data, sev],
+    () =>
+      (data?.events ?? []).filter(
+        (e) =>
+          (!sev || e.severity === sev) &&
+          (!vector ||
+            e.attack_vector === vector ||
+            (!!e.attack_vector &&
+              !!taxonomy.vectors.get(e.attack_vector)?.groups.includes(vector))),
+      ),
+    [data, sev, vector],
   );
   const online = data?.vehicles.filter((v) => v.online).length ?? 0;
 
@@ -100,9 +112,14 @@ function VehicleLogs() {
                 onSelect={(id) => setVehicle((cur) => (cur === id ? null : id))}
               />
             </Panel>
-            <Panel title="Positions">
-              <FleetMap vehicles={data.vehicles} selected={vehicle} />
-            </Panel>
+            <div className="space-y-4">
+              <Panel title="Positions">
+                <FleetMap vehicles={data.vehicles} selected={vehicle} />
+              </Panel>
+              <Panel title="Attack vectors · 24h">
+                <VectorBreakdown totals={data.last24hVectors} />
+              </Panel>
+            </div>
           </div>
 
           <Panel
@@ -114,6 +131,7 @@ function VehicleLogs() {
                     {vehicle} ✕
                   </FilterChip>
                 )}
+                <VectorSelect value={vector} onChange={setVector} />
                 {IDS_SEVERITIES.map((s) => (
                   <FilterChip
                     key={s}
@@ -289,9 +307,19 @@ function FleetMap({ vehicles, selected }: { vehicles: FleetVehicle[]; selected: 
 
 function EventsTable({ events }: { events: IdsEvent[] }) {
   const [open, setOpen] = useState<string | null>(null);
+  const { products } = useProducts();
   return (
     <DataTable
-      head={["Time", "Severity", "Event", "Vehicle", "ECU · interface", "Product", "Source"]}
+      head={[
+        "Time",
+        "Severity",
+        "Event",
+        "Vehicle",
+        "ECU · interface",
+        "Attack vector",
+        "Product",
+        "Source",
+      ]}
     >
       {events.map((e) => {
         const ecu = topo.ecus.get(e.ecu_id);
@@ -322,6 +350,9 @@ function EventsTable({ events }: { events: IdsEvent[] }) {
                   </div>
                 )}
               </td>
+              <td>
+                <VectorTag id={e.attack_vector} />
+              </td>
               <td className="text-xs">
                 {e.product_id ? (
                   <Link
@@ -330,7 +361,7 @@ function EventsTable({ events }: { events: IdsEvent[] }) {
                     onClick={(ev) => ev.stopPropagation()}
                     className="text-primary hover:underline"
                   >
-                    {productName.get(e.product_id) ?? e.product_id}
+                    {productName(products, e.product_id)}
                   </Link>
                 ) : (
                   <span className="text-muted-foreground">—</span>
@@ -342,7 +373,7 @@ function EventsTable({ events }: { events: IdsEvent[] }) {
             </tr>
             {isOpen && (
               <tr>
-                <td colSpan={7} className="bg-muted/30">
+                <td colSpan={8} className="bg-muted/30">
                   <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 font-mono text-[11px]">
                     <dt className="text-muted-foreground">event id</dt>
                     <dd>{e.event_id}</dd>
