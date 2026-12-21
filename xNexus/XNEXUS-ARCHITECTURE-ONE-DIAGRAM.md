@@ -138,69 +138,69 @@ Mermaid draws this left to right as seven columns. For a slide, redraw it by han
 
 31 boxes in seven layers. "Evidence" says how we know the box exists.
 
-| Id | Box | Layer | What it does | Evidence |
-|---|---|---|---|---|
-| VEH | Vehicles & ECUs | 1 Sources | Send IDS logs: CAN, Ethernet DPI (xCarbon), AUTOSAR QSEv audit events, secure logs, GPS, Bluetooth, Wi-Fi, QNX policy events | Observed: log-type list and release notes |
-| CHG | Chargers | 1 Sources | Send OCPP logs; appear as a second asset type | Observed |
-| CLD | Backend & OTA systems | 1 Sources | Send WRS, OTA and telemetry logs | Observed: log-type list |
-| UPL | Manual log upload | 1 Sources | Analysts upload logs by hand | Observed: endpoint |
-| EXT | External intelligence | 1 Sources | Curated news and incidents, dark-web research, 11 CVE sources | Observed: source list |
-| XZ | xZETA | 1 Sources | VicOne's SBOM and firmware vulnerability product, synced in | Observed: release notes, integration page |
-| VIS | Telemetry service (`vis`) | 2 Ingest | Holds the VSS signal schema, runs fleet sweeps, lists signal violations | Observed: endpoints |
-| CTX | Signal context (`cae`) | 2 Ingest | Returns context for a VSS signal, one or in batch | Observed: endpoints |
-| CAE | In-vehicle rule engine | 3 Detection | Evaluates VicOne and customer rules over VSS signals; wildcards, full operator set, bulk edit | Plan and rule UI observed; that it runs inside the `cae` service is inferred from release notes |
-| SAE | Network / OAT detector | 3 Detection | Matches logs against filters; each filter carries MITRE, WP.29 and Auto-ISAC ids | Observed: event schema |
-| MM | Model matching | 3 Detection | Finds compromised vehicles and fleet anomalies with detection models | Plan and pages observed; mechanism inferred |
-| COR | Correlation models | 3 Detection | Joins related events, for example remote code execution followed by CAN injection | Observed: v1.33 release notes |
-| XDS | Detection store (`xds`) | 3 Detection | Stores violations and events; search, rule aggregation, raw-data download | Observed: endpoints |
-| WB | Workbench (`wb`) | 3 Detection | Alert queue, detection models, root-cause analysis | Observed: endpoints |
-| INC | Clear-web incidents | 4 Intel | Curated incidents (kept forever) and news (180 days), with attack steps, CVSS-like scoring and suggested plans | Observed: schema |
-| DW | Dark-web topics | 4 Intel | Topics with severity, vendor, keywords, mitigation | Observed: schema |
-| CVE | CVE feed | 4 Intel | CVEs with CVSS, affected products, exploits, solutions | Observed: schema |
-| REL | Relevance scoring | 4 Intel | Rates each item against the customer's environment profile, using an LLM for CVEs | Observed: fields and release notes |
-| JOIN | Fleet-impact join | 4 Intel | Attaches to each incident the customer's matching rules, filters and models, and how many vehicles they fired on | Observed: `relation.xNexus` fields |
-| RISK | Fleet risk score | 5 Analytics | Daily 0–100 score with named factors; bands at 50 and 80 | Observed: schema and bands; formula unknown |
-| AV | Attack-vector stats | 5 Analytics | Counts and monthly trends per attack-vector group and vector | Observed |
-| HM | Framework heatmaps | 5 Analytics | WP.29 Annex 5 and Auto-ISAC ATM grids filled with detection or incident counts | Observed |
-| AIC | AI content | 5 Analytics | Pre-generated risk summary, mitigations and recommendations per asset type | Observed: content types |
-| CDG | Cyber Defense Graph | 5 Analytics | Links TARA scenarios to controls, rules and alerts; coverage KPIs and gaps; demo data only | Observed: demo chunk |
-| GW | Gateway | 6 Platform | One origin; path `/internal/uic/{service}/api/vN`; token in `uic-token` header | Observed |
-| BFF | Backend-for-frontend (`bff`) | 6 Platform | Session and permissions, accounts, assets, criticality, environment profiles, comments, integrations | Observed |
-| OPS | Operations | 6 Platform | E-mail alerts, reports and schedules, background jobs, download center, audit log | Observed: endpoints under `bff` |
-| IDP | Identity (`idp`) | 6 Platform | Password login, SSO redirect, API tokens for integrations | Observed |
-| BOT | AI assistant (`vbb`) | 6 Platform | Streaming chat with file upload and feedback | Observed |
-| SPA | Web console | 7 Users | One React app; modules gated by plan and role | Observed |
-| OUT | Outputs | 7 Users | E-mail alerts, scheduled reports, exports, Open API | Observed |
+| Id   | Box                            | Layer       | What it does                                                                                                                 | Evidence                                                                                          |
+| ---- | ------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| VEH  | Vehicles & ECUs                | 1 Sources   | Send IDS logs: CAN, Ethernet DPI (xCarbon), AUTOSAR QSEv audit events, secure logs, GPS, Bluetooth, Wi-Fi, QNX policy events | Observed: log-type list and release notes                                                         |
+| CHG  | Chargers                       | 1 Sources   | Send OCPP logs; appear as a second asset type                                                                                | Observed                                                                                          |
+| CLD  | Backend & OTA systems          | 1 Sources   | Send WRS, OTA and telemetry logs                                                                                             | Observed: log-type list                                                                           |
+| UPL  | Manual log upload              | 1 Sources   | Analysts upload logs by hand                                                                                                 | Observed: endpoint                                                                                |
+| EXT  | External intelligence          | 1 Sources   | Curated news and incidents, dark-web research, 11 CVE sources                                                                | Observed: source list                                                                             |
+| XZ   | xZETA                          | 1 Sources   | VicOne's SBOM and firmware vulnerability product, synced in                                                                  | Observed: release notes, integration page                                                         |
+| VIS  | Telemetry service (`vis`)    | 2 Ingest    | Holds the VSS signal schema, runs fleet sweeps, lists signal violations                                                      | Observed: endpoints                                                                               |
+| CTX  | Signal context (`cae`)       | 2 Ingest    | Returns context for a VSS signal, one or in batch                                                                            | Observed: endpoints                                                                               |
+| CAE  | In-vehicle rule engine         | 3 Detection | Evaluates VicOne and customer rules over VSS signals; wildcards, full operator set, bulk edit                                | Plan and rule UI observed; that it runs inside the `cae` service is inferred from release notes |
+| SAE  | Network / OAT detector         | 3 Detection | Matches logs against filters; each filter carries MITRE, WP.29 and Auto-ISAC ids                                             | Observed: event schema                                                                            |
+| MM   | Model matching                 | 3 Detection | Finds compromised vehicles and fleet anomalies with detection models                                                         | Plan and pages observed; mechanism inferred                                                       |
+| COR  | Correlation models             | 3 Detection | Joins related events, for example remote code execution followed by CAN injection                                            | Observed: v1.33 release notes                                                                     |
+| XDS  | Detection store (`xds`)      | 3 Detection | Stores violations and events; search, rule aggregation, raw-data download                                                    | Observed: endpoints                                                                               |
+| WB   | Workbench (`wb`)             | 3 Detection | Alert queue, detection models, root-cause analysis                                                                           | Observed: endpoints                                                                               |
+| INC  | Clear-web incidents            | 4 Intel     | Curated incidents (kept forever) and news (180 days), with attack steps, CVSS-like scoring and suggested plans               | Observed: schema                                                                                  |
+| DW   | Dark-web topics                | 4 Intel     | Topics with severity, vendor, keywords, mitigation                                                                           | Observed: schema                                                                                  |
+| CVE  | CVE feed                       | 4 Intel     | CVEs with CVSS, affected products, exploits, solutions                                                                       | Observed: schema                                                                                  |
+| REL  | Relevance scoring              | 4 Intel     | Rates each item against the customer's environment profile, using an LLM for CVEs                                            | Observed: fields and release notes                                                                |
+| JOIN | Fleet-impact join              | 4 Intel     | Attaches to each incident the customer's matching rules, filters and models, and how many vehicles they fired on             | Observed: `relation.xNexus` fields                                                              |
+| RISK | Fleet risk score               | 5 Analytics | Daily 0–100 score with named factors; bands at 50 and 80                                                                    | Observed: schema and bands; formula unknown                                                       |
+| AV   | Attack-vector stats            | 5 Analytics | Counts and monthly trends per attack-vector group and vector                                                                 | Observed                                                                                          |
+| HM   | Framework heatmaps             | 5 Analytics | WP.29 Annex 5 and Auto-ISAC ATM grids filled with detection or incident counts                                               | Observed                                                                                          |
+| AIC  | AI content                     | 5 Analytics | Pre-generated risk summary, mitigations and recommendations per asset type                                                   | Observed: content types                                                                           |
+| CDG  | Cyber Defense Graph            | 5 Analytics | Links TARA scenarios to controls, rules and alerts; coverage KPIs and gaps; demo data only                                   | Observed: demo chunk                                                                              |
+| GW   | Gateway                        | 6 Platform  | One origin; path `/internal/uic/{service}/api/vN`; token in `uic-token` header                                           | Observed                                                                                          |
+| BFF  | Backend-for-frontend (`bff`) | 6 Platform  | Session and permissions, accounts, assets, criticality, environment profiles, comments, integrations                         | Observed                                                                                          |
+| OPS  | Operations                     | 6 Platform  | E-mail alerts, reports and schedules, background jobs, download center, audit log                                            | Observed: endpoints under `bff`                                                                 |
+| IDP  | Identity (`idp`)             | 6 Platform  | Password login, SSO redirect, API tokens for integrations                                                                    | Observed                                                                                          |
+| BOT  | AI assistant (`vbb`)         | 6 Platform  | Streaming chat with file upload and feedback                                                                                 | Observed                                                                                          |
+| SPA  | Web console                    | 7 Users     | One React app; modules gated by plan and role                                                                                | Observed                                                                                          |
+| OUT  | Outputs                        | 7 Users     | E-mail alerts, scheduled reports, exports, Open API                                                                          | Observed                                                                                          |
 
 ---
 
 ## 4. Arrows
 
-| From | To | Label | Line |
-|---|---|---|---|
-| VEH, CHG, CLD | VIS | logs and signals | solid |
-| VEH, CHG, CLD | SAE | logs | dashed |
-| UPL | XDS | uploaded logs | solid |
-| VIS | CTX | signal schema | solid |
-| CTX | CAE | signal context | solid |
-| CAE, SAE | XDS | violations, events | solid |
-| XDS | MM, COR | events | dashed |
-| MM, COR | XDS | compromised and correlated events | dashed |
-| XDS | WB | alerts | solid |
-| EXT | INC, DW, CVE | feeds | solid |
-| XZ | CVE | firmware CVEs | solid |
-| INC, DW, CVE | REL | items to score | solid |
-| XDS, INC | JOIN | detections per incident | solid |
-| XDS, JOIN | AV, HM | counts per vector and framework id | solid |
-| XDS, JOIN, BFF | RISK | factors and criticality | dashed |
-| XDS, REL | AIC | inputs to summaries | dashed |
-| XDS | CDG | alerts as run-time evidence | dashed |
-| RISK, AV, HM, AIC, CDG | SPA | dashboard widgets | solid |
-| SPA | GW | all requests, `uic-token` | solid, both ways |
-| GW | each service | path routing | solid |
-| BFF | OPS | jobs, alerts, reports | solid |
-| OPS | OUT | delivery | solid |
-| BOT | BFF | data for answers | dashed |
+| From                   | To           | Label                              | Line             |
+| ---------------------- | ------------ | ---------------------------------- | ---------------- |
+| VEH, CHG, CLD          | VIS          | logs and signals                   | solid            |
+| VEH, CHG, CLD          | SAE          | logs                               | dashed           |
+| UPL                    | XDS          | uploaded logs                      | solid            |
+| VIS                    | CTX          | signal schema                      | solid            |
+| CTX                    | CAE          | signal context                     | solid            |
+| CAE, SAE               | XDS          | violations, events                 | solid            |
+| XDS                    | MM, COR      | events                             | dashed           |
+| MM, COR                | XDS          | compromised and correlated events  | dashed           |
+| XDS                    | WB           | alerts                             | solid            |
+| EXT                    | INC, DW, CVE | feeds                              | solid            |
+| XZ                     | CVE          | firmware CVEs                      | solid            |
+| INC, DW, CVE           | REL          | items to score                     | solid            |
+| XDS, INC               | JOIN         | detections per incident            | solid            |
+| XDS, JOIN              | AV, HM       | counts per vector and framework id | solid            |
+| XDS, JOIN, BFF         | RISK         | factors and criticality            | dashed           |
+| XDS, REL               | AIC          | inputs to summaries                | dashed           |
+| XDS                    | CDG          | alerts as run-time evidence        | dashed           |
+| RISK, AV, HM, AIC, CDG | SPA          | dashboard widgets                  | solid            |
+| SPA                    | GW           | all requests, `uic-token`        | solid, both ways |
+| GW                     | each service | path routing                       | solid            |
+| BFF                    | OPS          | jobs, alerts, reports              | solid            |
+| OPS                    | OUT          | delivery                           | solid            |
+| BOT                    | BFF          | data for answers                   | dashed           |
 
 ---
 
@@ -241,12 +241,12 @@ Put these numbers on the diagram as small circles on the arrows.
 
 ## 8. Our vSOC against the same seven layers
 
-| Layer | xNexus | vSOC today (2026-12-14) |
-|---|---|---|
-| 1 Sources | Vehicles, chargers, backends, intel, xZETA | Fleet ingest API (vehicle state, IDS events); open intel feeds; SBOM upload |
-| 2 Ingest | VSS signal schema and context | Topology-based placement of events (ECU, network, interface); no VSS model |
-| 3 Detection | CAE rules, SAE filters, model matching, correlation | Events arrive already detected; no rule engine yet |
-| 4 Intelligence | Curated incidents, dark web, CVEs, relevance, fleet join | KEV, EPSS, NVD, OSV, ATT&CK, CSAF and others; priority rules; affected-products lookup |
-| 5 Analytics | Risk score, attack vectors, heatmaps, AI content, coverage graph | Attack-vector taxonomy (added 2026-12-14), attack trees and paths, Neo4j relationship graph |
-| 6 Platform | BFF, alerts, reports, jobs, audit, SSO, AI chat | Keycloak SSO with MFA, audit log, reports and exports, API keys |
-| 7 Console | One console, plan-gated | One console, role-gated |
+| Layer          | xNexus                                                           | vSOC today (2026-12-14)                                                                     |
+| -------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 1 Sources      | Vehicles, chargers, backends, intel, xZETA                       | Fleet ingest API (vehicle state, IDS events); open intel feeds; SBOM upload                 |
+| 2 Ingest       | VSS signal schema and context                                    | Topology-based placement of events (ECU, network, interface); no VSS model                  |
+| 3 Detection    | CAE rules, SAE filters, model matching, correlation              | Events arrive already detected; no rule engine yet                                          |
+| 4 Intelligence | Curated incidents, dark web, CVEs, relevance, fleet join         | KEV, EPSS, NVD, OSV, ATT&CK, CSAF and others; priority rules; affected-products lookup      |
+| 5 Analytics    | Risk score, attack vectors, heatmaps, AI content, coverage graph | Attack-vector taxonomy (added 2026-12-14), attack trees and paths, Neo4j relationship graph |
+| 6 Platform     | BFF, alerts, reports, jobs, audit, SSO, AI chat                  | Keycloak SSO with MFA, audit log, reports and exports, API keys                             |
+| 7 Console      | One console, plan-gated                                          | One console, role-gated                                                                     |

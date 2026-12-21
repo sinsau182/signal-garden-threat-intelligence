@@ -32,6 +32,10 @@ import { feeds } from "@/lib/feed-registry";
 const db = async () => (await import("@/integrations/supabase/client.server")).supabaseAdmin;
 type Admin = Awaited<ReturnType<typeof db>>;
 
+const readEvents = async (
+  ...args: Parameters<typeof import("@/lib/ids-events.server").readEvents>
+) => (await import("@/lib/ids-events.server")).readEvents(...args);
+
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
 
 async function readIncidents(admin: Admin, limit = 1000): Promise<Incident[]> {
@@ -42,23 +46,6 @@ async function readIncidents(admin: Admin, limit = 1000): Promise<Incident[]> {
     .limit(limit);
   if (error) throw new Error(error.message);
   return (data as unknown as IncidentRow[]).map(rowToIncident);
-}
-
-async function readEvents(admin: Admin, since: string, columns: string): Promise<unknown[]> {
-  const out: unknown[] = [];
-  // Page through, so a busy fleet does not silently cap the counts at the API row limit.
-  for (let from = 0; from < 100_000; from += 1000) {
-    const { data, error } = await admin
-      .from("ids_events" as never)
-      .select(columns)
-      .gte("occurred_at", since)
-      .order("id")
-      .range(from, from + 999);
-    if (error) throw new Error(error.message);
-    out.push(...(data as unknown[]));
-    if (data.length < 1000) break;
-  }
-  return out;
 }
 
 async function ourCves(admin: Admin): Promise<Set<string>> {
@@ -89,7 +76,7 @@ export const listIncidents = createServerFn({ method: "GET" })
         readEvents(
           admin,
           daysAgo(DETECTION_WINDOW_DAYS),
-          "vehicle_id, platform, interface_id, network_id, context, count, occurred_at",
+          "vehicle_id, category, platform, interface_id, network_id, context, count, occurred_at",
         ),
         ourCves(admin),
       ]);
@@ -222,13 +209,23 @@ export const getVectorTrends = createServerFn({ method: "GET" })
       const since = `${months[0]}-01T00:00:00.000Z`;
       const [incidents, events] = await Promise.all([
         readIncidents(admin),
-        readEvents(admin, since, "platform, interface_id, network_id, context, count, occurred_at"),
+        readEvents(
+          admin,
+          since,
+          "category, platform, interface_id, network_id, context, count, occurred_at",
+        ),
       ]);
       const inWindow = incidents.filter((i) => i.occurredAt >= since.slice(0, 10));
       const resolved = (
         events as Pick<
           IdsEventRow,
-          "platform" | "interface_id" | "network_id" | "context" | "count" | "occurred_at"
+          | "category"
+          | "platform"
+          | "interface_id"
+          | "network_id"
+          | "context"
+          | "count"
+          | "occurred_at"
         >[]
       ).map((e) => ({ date: e.occurred_at, vector: eventAttackVector(e), weight: e.count }));
       const recentFrom = daysAgo(DETECTION_WINDOW_DAYS);

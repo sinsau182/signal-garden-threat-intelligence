@@ -20,6 +20,7 @@ import { IntelStatus } from "@/components/vsoc/IntelStatus";
 import { useProducts } from "@/hooks/use-products";
 import { productName } from "@/lib/products";
 import { AttackVectorTrends } from "@/components/vsoc/AttackVectorTrends";
+import { FleetSecurityStatus } from "@/components/vsoc/FleetSecurityStatus";
 import { Bar, DataTable, PageHeader, Panel, SevBadge, Stat, Tag } from "@/components/vsoc/ui";
 
 export const Route = createFileRoute("/_authenticated/")({
@@ -131,6 +132,8 @@ function Home() {
           </div>
         </Panel>
       </div>
+
+      <FleetSecurityStatus className="mt-4" />
 
       <AttackVectorTrends className="mt-4" />
 

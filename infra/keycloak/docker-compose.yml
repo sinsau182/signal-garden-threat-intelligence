@@ -9,7 +9,11 @@ services:
     environment:
       KC_HTTP_PORT: "8080"
       KC_HEALTH_ENABLED: "true"
-      KC_HOSTNAME: "http://localhost:8180"
+      # Public URL users' browsers reach Keycloak at (e.g. a tunnel); set KC_PUBLIC_URL in .env.
+      KC_HOSTNAME: "${KC_PUBLIC_URL:-http://localhost:8180}"
+      # Admin console stays reachable only from this machine.
+      KC_HOSTNAME_ADMIN: "http://localhost:8180"
+      KC_PROXY_HEADERS: "xforwarded"
     ports:
       - "127.0.0.1:8180:8080"
     volumes:

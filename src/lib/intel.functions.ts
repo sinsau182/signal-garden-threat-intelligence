@@ -5,6 +5,7 @@ import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { INTEL_FEEDS, ON_DEMAND, validateFeed, type FeedCheck } from "@/lib/intel-feeds";
 import { INTEL_KINDS, type IntelKind } from "@/lib/intel-parsers";
 import { rowToActor, type ThreatActor } from "@/lib/threat-actors";
+import { rowToTechnique, type AttackTechnique } from "@/lib/attack-matrix";
 import { feeds, isFeedActive, resolveFeedStates, type FeedState } from "@/lib/feed-registry";
 import {
   UPSTREAM,
@@ -318,6 +319,22 @@ export const listThreatActors = createServerFn({ method: "GET" })
       .limit(2000);
     if (error) return { actors: [], error: error.message };
     return { actors: (data as never[]).map(rowToActor), error: null };
+  });
+
+/** MITRE ATT&CK techniques stored by the "attack" feed (Threat intel › ATT&CK matrix). */
+export const listAttackTechniques = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async (): Promise<{ techniques: AttackTechnique[]; error: string | null }> => {
+    const { data, error } = await (
+      await import("@/integrations/supabase/client.server")
+    ).supabaseAdmin
+      .from("intel_items" as never)
+      .select("item_id, title, url, data")
+      .eq("source_id", "attack")
+      .eq("kind", "ttp")
+      .limit(5000);
+    if (error) return { techniques: [], error: error.message };
+    return { techniques: (data as never[]).map(rowToTechnique), error: null };
   });
 
 /** Items stored by the feed adapters, newest first. */

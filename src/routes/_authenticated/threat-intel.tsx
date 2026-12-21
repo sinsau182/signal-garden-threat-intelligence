@@ -25,6 +25,7 @@ import { useFindings } from "@/hooks/use-findings";
 import { IntelItems } from "@/components/vsoc/IntelItems";
 import { ClearWebIncidents } from "@/components/vsoc/ClearWebIncidents";
 import { ThreatActors, threatActorsQuery } from "@/components/vsoc/ThreatActors";
+import { AttackMatrix } from "@/components/vsoc/AttackMatrix";
 import { rankActors } from "@/lib/threat-actors";
 import { ThreatGraphPanel } from "@/components/vsoc/ThreatGraphPanel";
 import { AttackExposureGraph } from "@/components/vsoc/graph/AttackExposureGraph";
@@ -117,7 +118,7 @@ function ThreatIntel() {
           ].map((t) => (
             <TabsTrigger key={t} value={t} className="capitalize">
               {t === "attack"
-                ? "ATT&CK"
+                ? "Threat matrix"
                 : t === "items"
                   ? "Feed items"
                   : t === "clear-web"
@@ -310,9 +311,22 @@ function ThreatIntel() {
         </TabsContent>
 
         <TabsContent value="attack" className="mt-4">
-          <Panel title="MITRE ATT&CK · techniques that matter to your products">
-            <AttackExposureGraph />
-          </Panel>
+          <Tabs defaultValue="matrix">
+            <TabsList>
+              <TabsTrigger value="matrix">Matrix</TabsTrigger>
+              <TabsTrigger value="exposure">Exposure graph</TabsTrigger>
+            </TabsList>
+            <TabsContent value="matrix" className="mt-3">
+              <Panel title="Threat matrix · Auto-ISAC ATM and MITRE ATT&CK">
+                <AttackMatrix ourCves={ourCves} />
+              </Panel>
+            </TabsContent>
+            <TabsContent value="exposure" className="mt-3">
+              <Panel title="MITRE ATT&CK · techniques that matter to your products">
+                <AttackExposureGraph />
+              </Panel>
+            </TabsContent>
+          </Tabs>
         </TabsContent>
 
         <TabsContent value="graph" className="mt-4">

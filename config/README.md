@@ -85,3 +85,18 @@ How each record gets its vector:
 - **Clear web incident**: tagged by the analyst (Threat intel › Clear web incidents), or pre-filled from the
   keywords when promoted from a feed item. Its relevance comes from IDS events on the same vectors in the last
   30 days, platforms whose interfaces expose them, and its CVEs in our SBOMs (`src/lib/clear-web.ts`).
+
+## `auto-isac-atm.json` — Auto-ISAC Automotive Threat Matrix
+
+Generated from the official public ATM release; never edit by hand. Refresh with
+`bun scripts/sync-auto-isac-atm.ts` (or pass a release file saved from atm.automotiveisac.com).
+Loaded only through `src/lib/auto-isac-atm.ts`. Only ids, names, tactics, links and example counts
+are stored; descriptions stay on the ATM site.
+
+## `detection-rules.json` — detection rule catalogue
+
+One rule per IDS event category: a name, the ATM techniques it is evidence of, and an optional
+attack vector used when the event itself names none. Drives the ATM heat (Threat intel › Threat
+matrix) and the dashboard. Categories seen in IDS events without a rule are listed on the matrix
+so they can be added. Loaded only through `src/lib/detection-rules.ts`; tests in
+`src/test/auto-isac-atm.test.ts`.

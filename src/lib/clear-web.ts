@@ -157,7 +157,7 @@ export function incidentSeverity(i: Pick<Incident, "baseScore" | "severity">): S
 export type DetectionEvent = Pick<
   IdsEventRow,
   "vehicle_id" | "platform" | "interface_id" | "network_id" | "context" | "count" | "occurred_at"
->;
+> & { category?: string };
 
 /** Per-vehicle-platform list of attack vectors its interfaces and networks expose. */
 export function platformVectors(

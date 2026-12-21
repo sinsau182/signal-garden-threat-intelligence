@@ -1,0 +1,68 @@
+{
+  "$comment": "Detection rule catalogue: what each IDS event category means. Master configuration, loaded only through src/lib/detection-rules.ts. 'category' is the IDS event category sent by sensors (lowercase kebab-case). 'atm' lists Auto-ISAC ATM technique ids (config/auto-isac-atm.json) the detection is evidence of. 'attackVector' (optional) is the vector id (config/attack-vectors.json) used when the event itself does not name one. The mapping is the vSOC's own analysis. Categories are stable: never rename, add a new entry instead.",
+  "version": 1,
+  "rules": [
+    {
+      "category": "unknown-can-id",
+      "name": "Unknown CAN identifier",
+      "description": "A frame with an identifier that is not in the bus database was seen on a CAN bus.",
+      "atm": ["ATM-T0071"],
+      "attackVector": "can-bus"
+    },
+    {
+      "category": "can-flood",
+      "name": "CAN bus flooding",
+      "description": "Bus load or the rate of one identifier exceeded its limit: a denial of service on the bus.",
+      "atm": ["ATM-T0068", "ATM-T0072"],
+      "attackVector": "can-bus"
+    },
+    {
+      "category": "secoc-mac-failure",
+      "name": "SecOC MAC failure",
+      "description": "A secured CAN message failed authentication: it was forged, replayed or modified.",
+      "atm": ["ATM-T0070", "ATM-T0071"],
+      "attackVector": "can-bus"
+    },
+    {
+      "category": "uds-unauthorized-session",
+      "name": "Unauthorised UDS session",
+      "description": "A diagnostic session or security access was requested without valid authorisation.",
+      "atm": ["ATM-T0033", "ATM-T0020", "ATM-T0067"],
+      "attackVector": "obd-port"
+    },
+    {
+      "category": "bt-pairing-bruteforce",
+      "name": "Bluetooth pairing brute force",
+      "description": "Repeated failed Bluetooth pairing attempts against the infotainment or telematics unit.",
+      "atm": ["ATM-T0012"],
+      "attackVector": "bluetooth"
+    },
+    {
+      "category": "gnss-spoofing",
+      "name": "GNSS spoofing",
+      "description": "Satellite navigation signals are inconsistent with vehicle motion or other position sources.",
+      "atm": ["ATM-T0003"],
+      "attackVector": "gnss"
+    },
+    {
+      "category": "charging-protocol-anomaly",
+      "name": "Charging protocol anomaly",
+      "description": "Unexpected or malformed messages on the charging link (ISO 15118, OCPP or CHAdeMO).",
+      "atm": ["ATM-T0003", "ATM-T0010"],
+      "attackVector": "ev-charging-port"
+    },
+    {
+      "category": "tls-cert-invalid",
+      "name": "Invalid TLS certificate",
+      "description": "A backend connection presented an untrusted or invalid certificate: a possible man in the middle.",
+      "atm": ["ATM-T0003", "ATM-T0008", "ATM-T0009"],
+      "attackVector": "cellular"
+    },
+    {
+      "category": "secure-boot-failure",
+      "name": "Secure boot failure",
+      "description": "An ECU image failed signature verification at boot.",
+      "atm": ["ATM-T0022", "ATM-T0031"]
+    }
+  ]
+}

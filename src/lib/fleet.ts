@@ -12,6 +12,7 @@ import {
   type Taxonomy,
   type VectorTotals,
 } from "@/lib/attack-vectors";
+import { ruleFor } from "@/lib/detection-rules";
 
 export const FLEET_MAX_BYTES = 1024 * 1024;
 export const FLEET_MAX_VEHICLES = 500;
@@ -256,16 +257,28 @@ export type FleetOverview = {
 /**
  * Attack vector of a stored event, in order of trust: the vector the sensor named in
  * context.attackVector, the vector of the interface it came through, the vector of the kind of
- * network it was seen on (CAN, Ethernet). Null when the event names none of these.
+ * network it was seen on (CAN, Ethernet), the vector of the detection rule for its category
+ * (config/detection-rules.json). Null when none of these applies.
  * Resolved on read so older events and topology edits are covered without a migration.
  */
 export function eventAttackVector(
-  e: Pick<IdsEventRow, "platform" | "interface_id" | "network_id" | "context">,
+  e: EventPlacement,
   t: Topology = defaultTopology,
   tax: Taxonomy = defaultTaxonomy,
 ): string | null {
   const named = e.context?.[EVENT_VECTOR_KEY];
   if (named && tax.vectors.has(named)) return named;
+  const placed = placementVector(e, t, tax);
+  if (placed) return placed;
+  const ruled = e.category ? ruleFor(e.category)?.attackVector : undefined;
+  return ruled && tax.vectors.has(ruled) ? ruled : null;
+}
+
+type EventPlacement = Pick<IdsEventRow, "platform" | "interface_id" | "network_id" | "context"> & {
+  category?: string;
+};
+
+function placementVector(e: EventPlacement, t: Topology, tax: Taxonomy): string | null {
   const vehicle = t.vehicles.find((v) => v.id === e.platform);
   if (!vehicle) return null;
   if (e.interface_id) {
@@ -283,7 +296,7 @@ export function eventAttackVector(
 
 /** Sum of `count` per attack vector group and vector. */
 export function eventVectorTotals(
-  events: Pick<IdsEventRow, "platform" | "interface_id" | "network_id" | "context" | "count">[],
+  events: (EventPlacement & Pick<IdsEventRow, "count">)[],
   t: Topology = defaultTopology,
   tax: Taxonomy = defaultTaxonomy,
 ): VectorTotals {
@@ -300,4 +313,41 @@ export function severityTotals(events: Pick<IdsEventRow, "severity" | "count">[]
   const totals: Record<Sev, number> = { critical: 0, high: 0, medium: 0, low: 0 };
   for (const e of events) totals[e.severity] += e.count;
   return totals;
+}
+
+// ---------- Fleet security posture (dashboard, ATM matrix) ----------
+
+/** Vehicles by the worst IDS severity they raised in the window; `secure` raised none. */
+export type VehicleSecurityStatus = Record<Sev, number> & {
+  total: number;
+  affected: number;
+  secure: number;
+};
+
+/**
+ * Fleet vehicles plus any vehicle that reported events, each counted once, by its worst severity.
+ * A vehicle known to the fleet with no event in the window is secure.
+ */
+export function vehicleSecurityStatus(
+  fleet: readonly string[],
+  events: readonly Pick<IdsEventRow, "vehicle_id" | "severity">[],
+): VehicleSecurityStatus {
+  const rank = (s: Sev) => IDS_SEVERITIES.indexOf(s);
+  const worst = new Map<string, Sev>();
+  for (const e of events) {
+    const w = worst.get(e.vehicle_id);
+    if (!w || rank(e.severity) < rank(w)) worst.set(e.vehicle_id, e.severity);
+  }
+  const out: VehicleSecurityStatus = {
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    total: new Set([...fleet, ...worst.keys()]).size,
+    affected: worst.size,
+    secure: 0,
+  };
+  for (const s of worst.values()) out[s] += 1;
+  out.secure = out.total - out.affected;
+  return out;
 }
