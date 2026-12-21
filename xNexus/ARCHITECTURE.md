@@ -3,6 +3,7 @@
 Target: `https://portal-stg.xnexus.vicone.com` (staging, build labelled v1.33, `APP_ENV=dc3stg`)
 Analysed: 2026-12-11 with REA 7.1.0, from a logged-in browser session.
 Evidence: `rea-evidence.json` in this folder (all REA records referenced below).
+Updated: 2026-12-21, see section 9.
 
 ## How to read this
 
@@ -198,3 +199,18 @@ flowchart TB
 - [?] Response bodies, server behaviour, infrastructure, databases, the identity provider behind SSO, and rate limits were not observed.
 - [?] Only the dashboard was exercised live. Other modules' traffic is known only from code.
 - [?] The socket.io client is bundled, but no WebSocket opened during capture. It may be used only for chat testing.
+
+## 9. Update 2026-12-21
+
+A second capture recorded request and response bodies on 17 screens and detail pages, and downloaded every route chunk. The frontend build is byte-identical to the December 11 capture, so sections 1 to 7 stand. Full findings are in `TEARDOWN.md` section 9.
+
+Corrections and additions to this file:
+
+- [O] **`cae` is the rule service.** `vss/context/query` reads rules and `vss/context/batch/update` edits several. A "context" is a detection rule, not signal metadata as section 5 says.
+- [O] **`vis` serves the signal catalogue.** `vss/jsonschema?format=flatten` returns 2,267 vehicle and charger signals.
+- [O] **`wb` returns graphs.** `workbench/alert/{id}` includes an attack chain in GraphSON form. [I] This suggests a Gremlin-compatible graph layer.
+- [O] **`bff` also serves** `investigation_report/anomaly_events/query`, `risk/detection/stat` and `assets/stat`.
+- [O] **Uploads bypass the gateway.** The app asks `bff` for a signed URL and then sends the file directly to storage. [I] The storage is S3-compatible.
+- [O] **All reads share one envelope:** `{code, message, data}`. `wb` adds `context`.
+- [O] **Four areas run on built-in sample data:** fleet anomaly, API security, model profile, and the SharePoint and CSMS connectors.
+- [O] **Permissions fail to the sign-in route.** Opening a screen the account lacks sends the user to `/public/signin`, though the session stays valid. Server-side enforcement was still not tested.

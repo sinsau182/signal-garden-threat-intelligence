@@ -2,7 +2,7 @@
 
 **Purpose.** Everything we concluded about xNexus, arranged so it can be drawn as a single architecture diagram. Section 2 is the diagram. Sections 3 to 5 are the source tables a designer draws from: every box, every arrow, every numbered flow. Section 6 says how to draw it.
 
-**Basis.** xNexus portal build v1.33, read from its shipped web application on 2026-12-11 and 2026-12-14. Details and evidence are in `TEARDOWN.md` and `ARCHITECTURE.md` next to this file.
+**Basis.** xNexus portal build v1.33, read from its shipped web application on 2026-12-11 and 2026-12-14. **Section 9 adds the data feed seen live on 2026-12-21 and corrects some boxes and arrows below.** Details and evidence are in `TEARDOWN.md` and `ARCHITECTURE.md` next to this file.
 
 **Confidence rule.** **Solid** lines and plain boxes were seen directly in the product's code or traffic. **Dashed** lines and boxes marked *(inferred)* are our reading of service names and release notes. Nothing behind the API gateway was observed directly.
 
@@ -250,3 +250,68 @@ Put these numbers on the diagram as small circles on the arrows.
 | 5 Analytics    | Risk score, attack vectors, heatmaps, AI content, coverage graph | Attack-vector taxonomy (added 2026-12-14), attack trees and paths, Neo4j relationship graph |
 | 6 Platform     | BFF, alerts, reports, jobs, audit, SSO, AI chat                  | Keycloak SSO with MFA, audit log, reports and exports, API keys                             |
 | 7 Console      | One console, plan-gated                                          | One console, role-gated                                                                     |
+
+---
+
+## 9. Update 2026-12-21: the data feed in detail
+
+Live telemetry is now flowing in the staging tenant, so this path is observed instead of inferred. Evidence and field lists are in `TEARDOWN.md` section 9. The console build itself is unchanged.
+
+```mermaid
+flowchart LR
+  subgraph IN["Inputs"]
+    direction TB
+    AG["In-vehicle sensor · sis<br/>process, file, network, CAN"]
+    BE["Backend logs<br/>OTA, WRS"]
+    SIG["VSS and OCPP signals"]
+    MAN["Manual upload<br/>.gz, 1 MB, signed URL"]
+    DOC["TARA, design, BOM<br/>SharePoint / CSMS / upload<br/>(mock only)"]
+  end
+
+  subgraph DE["Detection"]
+    direction TB
+    FIL["SAE filters<br/>tags: MITRE, WP.29, ATM"]
+    RUL["CAE rules<br/>when / assert<br/>2,267 signals"]
+    MOD["74 detection models<br/>many matches → one alert"]
+  end
+
+  subgraph RES["Results"]
+    direction TB
+    OAT["OAT events<br/>detected + received time"]
+    VIO["Violations<br/>grouped per rule, DTC codes"]
+    ALR["Workbench alert<br/>+ attack-chain graph"]
+    RSK["Daily risk score<br/>18 factors + AI summary"]
+    CDG["Cyber Defense Graph<br/>(demo data)"]
+  end
+
+  AG -->|15–83 s| FIL
+  BE --> FIL
+  SIG --> RUL
+  MAN --> RUL
+  FIL --> OAT
+  FIL --> MOD
+  RUL --> VIO
+  RUL -.-> MOD
+  MOD -->|about 20 s| ALR
+  OAT --> RSK
+  ALR --> RSK
+  VIO -.-> RSK
+  DOC -.-> CDG
+```
+
+### Changes to the tables above
+
+| Where | Change |
+|---|---|
+| Box MM, Model matching | Now **observed**: 74 models, and alerts with matched filters and events. Draw it with a plain outline |
+| Box COR, Correlation models | Same mechanism as MM. The v1.33 correlation is one of the 74 models. **Merge COR into MM** |
+| Box WB, Workbench | Returns an attack-chain graph with each alert |
+| Box CTX, Signal context | This is the CAE rule store (`context` = a rule), not signal metadata. **Merge CTX into CAE** |
+| Box CDG | Its planned inputs (SharePoint, CSMS, document upload) are mock screens |
+| Arrows VEH and CLD → SAE | Solid. Events of these log types were received |
+| Arrow CHG → SAE | Stays dashed. No charger log was seen |
+| Arrow UPL → XDS | Upload goes to object storage by signed URL first, then rules are run |
+| Arrow XDS → RISK | Solid. The score moved from 0 to 26 after detections arrived |
+| Section 6, "Do not draw" | Object storage may now be drawn, marked *(inferred)*. A graph store may be drawn beside WB, also *(inferred)* |
+
+With both merges the full diagram has 29 boxes.

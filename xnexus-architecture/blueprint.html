@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vehicle SOC platform blueprint</title>
+<meta name="claude:search" content="A build blueprint for a vehicle security operations platform: one large layered architecture drawing with coloured routes for requests, sign-in, data ingestion and the AI assistant, followed by a phased delivery timeline, stack choices, starting API contract, team and risks. It reads like a metro map crossed with an engineering plan, on white with bold red, blue, amber and green lines.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a build plan engineers and leads will argue over, dense and direct
+   IDEA a metro map: four coloured lines carry requests, sign-in, data and AI through five layers
+   PICTURE the full-width layered architecture drawing with thick routed lines
+   COLOUR white, black, red data line, blue request line, amber sign-in, green AI; night #0e1116
+   TYPE Figtree 800 titles, Figtree text
+   LAYOUT title and figures across the top, drawing full width, then plan bands; phone stacks, drawing scrolls */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#0b0b0c,#e9edf3);--soft:light-dark(#5a5f69,#9aa3b2);--rule:light-dark(#dfe2e7,#262c37);--lane:light-dark(#f3f4f6,#141922);--box:light-dark(#fff,#1b212c);--red:#e6261f;--blue:light-dark(#0a5cff,#4d8bff);--amber:#ffb400;--green:light-dark(#00a05a,#22c47c)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.8vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;max-width:22ch}
+h2{font-weight:800;font-size:clamp(23px,2.8vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:18px;max-width:60ch}
+.note{font-size:14px;color:var(--soft);border-left:4px solid var(--red);padding:4px 0 4px 12px;margin:0 0 22px;max-width:86ch}
+.head{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.figs div{padding:12px 12px 10px 0;border-top:6px solid var(--c)}
+.figs b{display:block;font-size:clamp(30px,3.8vw,44px);font-weight:800;line-height:1;letter-spacing:-.02em}
+.figs span{font-size:14px;color:var(--soft)}
+.map{margin-top:28px;border:1px solid var(--rule)}
+.scroll{overflow-x:auto}
+.map svg{display:block;width:100%;height:auto;min-width:980px}
+svg text{font-family:Figtree,system-ui,sans-serif;fill:currentColor}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 16px;border-top:1px solid var(--rule);font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:34px;height:6px;border-radius:3px;background:var(--c)}
+.legend i.d{background:repeating-linear-gradient(90deg,var(--c) 0 8px,transparent 8px 13px)}
+nav.toc{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav.toc .wrap{display:flex;gap:6px 22px;overflow-x:auto;padding:10px max(5vw,16px);font-size:15px;font-weight:700}
+nav.toc a{flex:none;color:var(--ink);text-decoration:none;padding:6px 0;border-bottom:3px solid transparent}
+nav.toc a:hover,nav.toc a:focus-visible{border-color:var(--blue);outline:none}
+@media(max-width:900px){nav.toc{position:static}}
+.alt{background:var(--lane)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+ul.list{list-style:none;padding:0;margin:8px 0 0}
+ul.list li{padding:9px 0 9px 18px;border-top:1px solid var(--rule);position:relative}
+ul.list li::before{content:"";position:absolute;left:0;top:17px;width:9px;height:9px;border-radius:50%;background:var(--c)}
+ul.list b{font-weight:700}
+.gantt{margin-top:18px;border-top:2px solid var(--ink)}
+.grow{display:grid;grid-template-columns:15em minmax(0,1fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--rule);align-items:start}
+.grow h3{font-size:16px;margin:0}
+.grow .wk{font-size:13px;color:var(--soft)}
+.track{position:relative;height:14px;margin:4px 0 8px;background:var(--lane);border-radius:7px}
+.track i{position:absolute;top:0;bottom:0;border-radius:7px;background:var(--c)}
+.grow p{font-size:15px;margin:0 0 4px}
+.grow .exit{font-size:14px;color:var(--soft);margin:0}
+.ticks{display:grid;grid-template-columns:15em minmax(0,1fr);gap:16px;font-size:13px;color:var(--soft);padding-top:8px}
+.ticks div{display:flex;justify-content:space-between}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--soft);font-weight:500;border-bottom:2px solid var(--ink);padding:8px 12px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:10px 12px 10px 0;vertical-align:top}
+td:first-child{font-weight:700;white-space:nowrap}
+code{font-size:13.5px;overflow-wrap:anywhere}
+.ph{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--lane);white-space:nowrap}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px;margin-top:14px}
+.team div{border-top:4px solid var(--c);padding-top:10px}
+.team b{display:block;font-size:28px;font-weight:800;line-height:1}
+.team span{font-size:14px;color:var(--soft)}
+footer{font-size:14px;color:var(--soft)}
+footer a{color:var(--blue)}
+@media(max-width:760px){.head,.two{grid-template-columns:minmax(0,1fr)}.grow,.ticks{grid-template-columns:minmax(0,1fr);gap:4px}.ticks>span{display:none}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;border:0;padding:3px 0;white-space:normal}.stack td::before{content:attr(data-l);color:var(--soft);font-weight:400}}
+</style>
+</head>
+<body>
+
+<header class="band">
+ <div class="wrap">
+  <p class="note">A plan for building your own platform with the same shape as the xNexus portal analysed earlier. Reuse the architecture patterns only. Do not copy its code, name, brand, UI kit, text or data. Timings and team size are estimates.</p>
+  <div class="head">
+   <div>
+    <h1>Build it as one web app, a gateway, eight services and a streaming detection pipeline</h1>
+    <p class="lede">The frontend and API shape come straight from what the portal shows. The data plane behind it was not visible, so it is designed here from scratch, and the session handling is fixed rather than copied.</p>
+   </div>
+   <div class="figs" aria-label="Plan at a glance">
+    <div style="--c:var(--blue)"><b>8</b><span>backend services</span></div>
+    <div style="--c:var(--red)"><b>6</b><span>delivery phases</span></div>
+    <div style="--c:var(--amber)"><b>~36</b><span>weeks to a hardened v1</span></div>
+    <div style="--c:var(--green)"><b>7</b><span>core engineers</span></div>
+   </div>
+  </div>
+
+  <figure class="map" style="margin-inline:0">
+   <div class="scroll">
+    <svg viewBox="0 0 1200 712" role="img" aria-label="Target architecture in five layers: clients, edge, services, data plane and outside sources, with a blue request line, amber sign-in line, red data line and green AI line.">
+     <defs>
+      <marker id="mb" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--blue)"/></marker>
+      <marker id="mr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--red)"/></marker>
+      <marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--amber)"/></marker>
+      <marker id="mg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--green)"/></marker>
+      <marker id="mk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+     </defs>
+     <g id="lanes"></g>
+     <g id="lines" fill="none" stroke-linecap="round" stroke-linejoin="round"></g>
+     <g id="boxes"></g>
+     <g id="labels" font-size="12"></g>
+    </svg>
+   </div>
+   <div class="legend">
+    <span><i style="--c:var(--blue)"></i>Requests: app to gateway to services</span>
+    <span><i class="d" style="--c:var(--amber)"></i>Sign-in: SSO, then a secure cookie</span>
+    <span><i style="--c:var(--red)"></i>Data: sources to stream to detections</span>
+    <span><i class="d" style="--c:var(--green)"></i>AI assistant: server-side model calls</span>
+   </div>
+  </figure>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Sections"><div class="wrap">
+ <a href="#keep">Keep and change</a><a href="#stack">Stack</a><a href="#plan">Phased plan</a><a href="#api">Starting API</a><a href="#team">Team</a><a href="#risks">Risks</a>
+</div></nav>
+
+<main>
+<section class="band alt" id="keep"><div class="wrap">
+ <h2>Keep the patterns that worked, fix the ones that leak</h2>
+ <div class="two">
+  <div>
+   <h3>Keep from the analysed portal</h3>
+   <ul class="list" style="--c:var(--blue)">
+    <li><b>One app, one origin.</b> A single React app calls <code>/api/&lt;service&gt;/v&lt;N&gt;</code> on its own domain, so there is no cross-origin setup.</li>
+    <li><b>A backend-for-frontend.</b> One service shapes data per screen, so the dashboard loads in a handful of calls.</li>
+    <li><b>Query endpoints.</b> Filtered reads are POST calls with a JSON filter body, named query, search or aggregation.</li>
+    <li><b>Declared data access.</b> Each endpoint is declared once with a response schema, and screens use generated hooks.</li>
+    <li><b>Jobs for slow work.</b> Reports and exports run as trigger, status and result.</li>
+    <li><b>Per-module translations</b> and <b>streaming AI answers</b> over server-sent events.</li>
+   </ul>
+  </div>
+  <div>
+   <h3>Change on purpose</h3>
+   <ul class="list" style="--c:var(--red)">
+    <li><b>Sessions in an HttpOnly cookie,</b> not a token in localStorage, so injected scripts cannot read it. Add CSRF protection.</li>
+    <li><b>Permissions enforced at the gateway and in each service,</b> not only hidden in the UI.</li>
+    <li><b>Contract first.</b> One OpenAPI spec generates the client, the zod schemas and the server stubs.</li>
+    <li><b>One versioning rule:</b> version per service, not per resource.</li>
+    <li><b>Tenant isolation</b> in every store, with tenant ID taken from the session and never from the request body.</li>
+    <li><b>Strict content security policy,</b> private source maps, and no user e-mail in request headers.</li>
+   </ul>
+  </div>
+ </div>
+</div></section>
+
+<section class="band" id="stack"><div class="wrap">
+ <h2>A boring, proven stack for each layer</h2>
+ <p>Choices favour tools a small team can run. Swap any line for an equivalent your team already knows.</p>
+ <div class="scroll" style="margin-top:14px">
+  <table class="stack"><thead><tr><th>Layer</th><th>Choice</th><th>Why</th></tr></thead><tbody id="stackRows"></tbody></table>
+ </div>
+</div></section>
+
+<section class="band alt" id="plan"><div class="wrap">
+ <h2>Ship a usable dashboard by week 8, a hardened v1 by week 36</h2>
+ <p>Phases overlap so frontend and pipeline work run in parallel. Each ends with a test anyone can run.</p>
+ <div class="ticks"><span></span><div><span>Week 0</span><span>12</span><span>24</span><span>36</span></div></div>
+ <div class="gantt" id="gantt"></div>
+</div></section>
+
+<section class="band" id="api"><div class="wrap">
+ <h2>Start with about 30 endpoints, not 71</h2>
+ <p>The analysed portal exposes 71 paths. This first cut covers the same screens with fewer, broader calls. Paths are new names in the same style.</p>
+ <div class="scroll" style="margin-top:14px">
+  <table class="stack"><thead><tr><th>Service</th><th>First endpoints</th><th>Phase</th></tr></thead><tbody id="apiRows"></tbody></table>
+ </div>
+</div></section>
+
+<section class="band alt" id="team"><div class="wrap">
+ <div class="two">
+  <div>
+   <h2>Seven engineers plus a security analyst</h2>
+   <p>The analyst is not optional. Detection rules and threat-intel triage need someone who knows vehicle attacks, and they define what the dashboard must answer.</p>
+  </div>
+  <div class="team" id="teamGrid"></div>
+ </div>
+</div></section>
+
+<section class="band" id="risks"><div class="wrap">
+ <h2>Data access, not code, decides whether this works</h2>
+ <ul class="list" id="riskList" style="--c:var(--amber)"></ul>
+ <footer style="margin-top:28px">Based on the companion page "xNexus portal architecture", recovered with REA from the portal's shipped JavaScript and one recorded dashboard load. The backend design here is new and is not a description of how that product works inside.</footer>
+</div></section>
+</main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- architecture map ---------- */
+const lanes=[[0,118,'People and','clients'],[118,120,'Edge',''],[238,190,'Services',''],[428,160,'Data plane',''],[588,124,'Outside','sources']];
+document.getElementById('lanes').innerHTML=lanes.map((l,i)=>`<rect x="0" y="${l[0]}" width="1200" height="${l[1]}" fill="${i%2?'var(--bg)':'var(--lane)'}"/><text x="20" y="${l[0]+34}" font-size="15" font-weight="800">${l[2]}</text><text x="20" y="${l[0]+52}" font-size="15" font-weight="800">${l[3]}</text>`).join('');
+
+const B=[
+ [180,30,220,60,'Analyst web app','React + Vite single-page app'],
+ [430,30,200,60,'AI assistant panel','chat that streams answers'],
+ [660,30,200,60,'Admin and settings','users, roles, integrations'],
+ [890,30,270,60,'Integrations and API','SIEM, ticketing, scripts'],
+ [180,150,220,60,'CDN','static app and i18n files'],
+ [430,150,430,60,'API gateway','session check, rate limits, routes /api/{svc}/v{N}',1],
+ [890,150,270,60,'Identity provider','OIDC and SAML SSO, MFA'],
+ [180,262,230,62,'BFF','one call per screen'],
+ [430,262,230,62,'Threat intel','incidents, CVEs, web intel'],
+ [680,262,230,62,'Detection and rules','rules, models, violations'],
+ [930,262,230,62,'Alerts workbench','triage, root cause, comments'],
+ [180,346,230,62,'Assets and vehicles','fleet, chargers, VSS signals'],
+ [430,346,230,62,'Reports and jobs','schedules, exports, downloads'],
+ [680,346,230,62,'Accounts and RBAC','users, roles, audit log'],
+ [930,346,230,62,'AI assistant','tools over tenant data'],
+ [180,458,180,58,'Ingestion API','telemetry, logs, uploads'],
+ [390,458,160,58,'Event bus','Kafka or Redpanda'],
+ [580,458,190,58,'Detection engine','stream rules + ML',1],
+ [800,452,170,46,'Postgres','config, accounts'],
+ [985,452,170,46,'ClickHouse','events, telemetry'],
+ [800,516,170,46,'OpenSearch','incidents, search'],
+ [985,516,170,46,'Object storage','raw data, reports'],
+ [180,624,220,58,'Vehicles and fleet','telematics, CAN, logs'],
+ [430,624,200,58,'CVE feeds','NVD, vendor advisories'],
+ [660,624,220,58,'Web intel feeds','clear and dark web'],
+ [910,624,250,58,'LLM API','called only from the backend']
+];
+document.getElementById('boxes').innerHTML=B.map(b=>{const[x,y,w,h,t,s,hot]=b,st=h<50;return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="var(--box)" stroke="currentColor" stroke-width="${hot?2.6:1.3}"/><text x="${x+12}" y="${y+(st?20:25)}" font-size="14.5" font-weight="800">${esc(t)}</text><text x="${x+12}" y="${y+(st?37:45)}" font-size="12.5" fill="var(--soft)">${esc(s)}</text>`}).join('');
+
+const P=(d,c,m,w,dash)=>`<path d="${d}" stroke="var(--${c})" stroke-width="${w||7}"${dash?' stroke-dasharray="14 9"':''}${m?` marker-end="url(#${m})"`:''}/>`;
+const thin=(d)=>`<path d="${d}" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4 4" marker-end="url(#mk)"/>`;
+let L='';
+/* blue: app -> gateway -> services */
+L+=P('M290 90 V116 H645 V146','blue','mb');
+L+=P('M645 210 V240 H1045','blue');
+L+=P('M295 240 H645','blue');
+[295,545,795,1045].forEach(x=>{L+=P(`M${x} 240 V258`,'blue','mb',6)});
+L+=P('M1025 90 V116 H840 V146','blue','mb',5);
+/* amber: sign-in */
+L+=P('M240 90 V128 H1075 V146','amber','ma',5,1);
+L+=P('M860 196 H886','amber','ma',5);
+/* red: sources -> ingestion -> bus -> engine -> stores */
+L+=P('M290 624 V600 H270','red');
+L+=P('M530 624 V600 H270','red');
+L+=P('M770 624 V600 H270','red');
+L+=P('M270 600 V520','red','mr');
+L+=P('M360 487 H386','red','mr');
+L+=P('M550 487 H576','red','mr');
+L+=P('M770 487 H785 V475 H796','red','mr',6);
+L+=P('M770 487 H785 V539 H796','red','mr',6);
+/* green: AI */
+L+=P('M530 90 V100 H1180 V377 H1164','green','mg',5,1);
+L+=P('M1160 395 H1180 V653 H1164','green','mg',5,1);
+/* thin: services read stores, cdn */
+L+=thin('M1070 408 V449');
+L+=thin('M220 90 V146');
+document.getElementById('lines').innerHTML=L;
+
+const T=[
+ [300,110,'every API call'],[1085,142,'SSO login'],[862,228,'verify'],
+ [278,575,'sources'],[580,446,'detections and alerts'],[1080,430,'read and write'],[700,115,'AI requests'],[1082,618,'model calls']
+];
+document.getElementById('labels').innerHTML=T.map(t=>`<text x="${t[0]}" y="${t[1]}" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${esc(t[2])}</text>`).join('');
+
+/* ---------- stack ---------- */
+const stack=[
+ ['Web app','React 18, Vite, TypeScript, React Router','Same shape as the analysed portal; fast builds and code splitting'],
+ ['Data access','TanStack Query + zod, client generated from OpenAPI','One declared call per endpoint, typed end to end'],
+ ['UI kit','Your own system on Radix primitives; ECharts for charts','Accessible parts without copying anyone\'s components'],
+ ['Text','i18next, one namespace per module','Load only the module a screen needs'],
+ ['Edge','CDN for static files; Envoy or Kong gateway','Session check, rate limits and path routing in one place'],
+ ['Identity','Keycloak, or a hosted OIDC provider','SSO with SAML and OIDC, MFA, SCIM user sync'],
+ ['Services','TypeScript (NestJS) or Go, one repo per team','Small typed services behind the gateway'],
+ ['Streaming','Kafka or Redpanda; Flink or a Go consumer for rules','Telemetry and logs arrive as streams'],
+ ['Stores','Postgres, ClickHouse, OpenSearch, S3-compatible storage','Config, high-volume events, search and raw files'],
+ ['Jobs','Temporal, or a Postgres-backed queue','Durable reports and exports with retries'],
+ ['AI assistant','LLM API called from the backend, answers streamed over SSE','Keeps keys and tenant data server-side'],
+ ['Platform','Kubernetes, Terraform, OpenTelemetry, GitHub Actions','Repeatable environments and traces across services']
+];
+document.getElementById('stackRows').innerHTML=stack.map(r=>`<tr><td data-l="Layer">${esc(r[0])}</td><td data-l="Choice">${esc(r[1])}</td><td data-l="Why">${esc(r[2])}</td></tr>`).join('');
+
+/* ---------- plan ---------- */
+const W=36;
+const plan=[
+ ['Foundations',0,3,'blue','Repos, CI/CD, Terraform environments, gateway, identity provider, OpenAPI skeleton, design-system basics.','Exit: a signed-in user sees an empty app shell in staging.'],
+ ['Sign-in, shell, dashboard',3,8,'blue','Cookie sessions, roles, navigation, tenant switch, BFF dashboard with risk summary and asset status on seeded data.','Exit: dashboard loads in under 2 s with 9 or fewer calls.'],
+ ['Threat intelligence',6,14,'amber','Feed ingestion for CVEs and web intel, incident list and detail, filters, analyst feedback.','Exit: new CVEs appear within an hour of publication.'],
+ ['Telemetry and detection',8,20,'red','Ingestion API, event bus, rule engine, violations, ClickHouse storage, asset and vehicle views.','Exit: a replayed fleet log raises the expected alerts.'],
+ ['Workbench and reports',16,26,'red','Alert triage, root-cause view, comments, log search, scheduled reports and exports as jobs, audit log.','Exit: an analyst closes an alert end to end and exports a report.'],
+ ['AI assistant',22,30,'green','Chat panel, SSE streaming, tools that query tenant data, file upload, feedback and evaluation set.','Exit: answers cite records and never cross tenants in tests.'],
+ ['Hardening and compliance',26,36,'amber','Penetration test, load test, backups, ISO/SAE 21434 and UN R155 evidence, SOC 2 controls.','Exit: no open high findings and a passed restore drill.']
+];
+document.getElementById('gantt').innerHTML=plan.map(p=>`<div class="grow"><div><h3>${esc(p[0])}</h3><span class="wk">Weeks ${p[1]}–${p[2]}</span></div><div><div class="track"><i style="--c:var(--${p[3]});left:${p[1]/W*100}%;width:${(p[2]-p[1])/W*100}%"></i></div><p>${esc(p[4])}</p><p class="exit">${esc(p[5])}</p></div></div>`).join('');
+
+/* ---------- api ---------- */
+const api=[
+ ['bff','GET /session, GET /dashboard/summary, POST /assets/query, POST /risk/query, GET /environments',1],
+ ['accounts','POST /login, DELETE /login, GET|POST /users, PUT /users/{id}/roles, POST /audit-log/query',1],
+ ['threat-intel','POST /incidents/query, GET /incidents/{id}, POST /cves/query, POST /web-intel/query, POST /feedback',2],
+ ['detection','POST /violations/query, POST /violations/aggregate, GET|PUT /rules/{id}, GET /models',3],
+ ['assets','POST /vehicles/query, GET /vehicles/{id}, GET /signals/schema',3],
+ ['ingest','POST /telemetry, POST /logs, POST /uploads',3],
+ ['workbench','POST /alerts/query, GET /alerts/{id}, POST /alerts/{id}/comments, GET /alerts/{id}/root-cause',4],
+ ['jobs','POST /jobs, GET /jobs/{id}, GET /jobs/{id}/result, POST /report-schedules',4],
+ ['assistant','POST /chat (SSE), POST /chat/feedback',5]
+];
+document.getElementById('apiRows').innerHTML=api.map(a=>`<tr><td data-l="Service">${esc(a[0])}</td><td data-l="Endpoints"><code>${esc(a[1])}</code></td><td data-l="Phase"><span class="ph">Phase ${a[2]}</span></td></tr>`).join('');
+
+/* ---------- team ---------- */
+const team=[[2,'frontend engineers','blue'],[2,'backend engineers','blue'],[2,'data and pipeline engineers','red'],[1,'platform and security engineer','amber'],[1,'security analyst, rules and intel','green']];
+document.getElementById('teamGrid').innerHTML=team.map(t=>`<div style="--c:var(--${t[2]})"><b>${t[0]}</b><span>${esc(t[1])}</span></div>`).join('');
+
+/* ---------- risks ---------- */
+const risks=[
+ ['Vehicle data access.','You need OEM or fleet partners willing to send telemetry. Start with one partner and a fixed signal set before building more detection.'],
+ ['Threat-intel licensing.','Dark-web and commercial feeds are paid and restrict reuse. Budget for them early and keep their terms per tenant.'],
+ ['Detection quality.','Rules without tuning flood analysts. Ship with a replayable test fleet and measure false positives per phase.'],
+ ['Telemetry volume.','Fleet data grows fast. Size ClickHouse retention and partitioning before onboarding a second customer.'],
+ ['AI leakage.','The assistant must only see the asking tenant\'s data. Enforce it in the tools, and test it every release.'],
+ ['Compliance load.','Automotive customers will ask for ISO/SAE 21434 and UN R155 evidence. Collect it from week 0, not at the end.']
+];
+document.getElementById('riskList').innerHTML=risks.map(r=>`<li><b>${esc(r[0])}</b> ${esc(r[1])}</li>`).join('');
+}
+</script>
+</body>
+</html>

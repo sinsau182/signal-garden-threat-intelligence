@@ -2,6 +2,7 @@
 
 Target: `portal-stg.xnexus.vicone.com`, build v1.33 (`dc3stg`).
 Source: the shipped JavaScript retained in `rea-evidence.json` (main bundle plus 47 chunks, captured 2026-12-11 from a logged-in session), re-read offline on 2026-12-14.
+**Updated 2026-12-21:** second live capture, focused on the data feed. Start at section 9; it also corrects sections 4.6, 4.7 and 8.
 Companion to `ARCHITECTURE.md`, which covers the frontend stack, auth flow and gateway layout.
 
 Tags as before: **[O]** literally present in shipped code; **[I]** inferred from names or code shape; **[?]** not visible.
@@ -181,13 +182,13 @@ Detection event: `id, vehicle_id, device_id, device_type, event_uuid, model_name
 - Violations come from `xds/.../violation/list/query`, `violation/search` and `violation/rule/aggregation`; telemetry from `vis/.../telemetry/violations` and `telemetry/sweep`.
 - Rules are VICONE-authored or CUSTOM. Features by release: wildcard matching (v1.23), affected-component and potential-attack-vector context fields (v1.24.2), bulk edit (v1.22), full operator set incl. exists / not exists / increment / decrement (v1.30), threshold tuning from 12-month false-positive analysis (v1.27).
 - Search log page; raw log view and download behind tenant flags; DTC codes shown (v1.7).
-- [?] The rule JSON schema itself lives in a route chunk that was not loaded during capture.
+- [O] Rule schema and operators: recovered on 2026-12-21, see section 9.5.
 
 ### 4.7 Detection: fleet anomaly / compromised events (MODEL_MATCHING) and workbench
 
 - [O] Workbench: `workbench/models`, `workbench/alerts/query`, `workbench/alert`, `workbench/rca` (root-cause analysis).
 - [O] Fleet anomaly detail at `/fleet-anomaly-detection/:id`; detection models managed at `detection-model-mgmt`; model profiles at `/model-profile`.
-- [?] Request and response shapes were not in the loaded chunks.
+- [O] Workbench shapes: recovered on 2026-12-21, see section 9.4. The fleet anomaly page serves sample data only (section 9.9).
 
 ### 4.8 Assets [O]
 
@@ -325,7 +326,175 @@ Ordered by value per effort, reusing what vSOC already has.
 
 ## 8. What is still unknown, and how to close it
 
+> Written 2026-12-14. The first two points were mostly closed on 2026-12-21; section 9.11 is the current list.
+
 - [?] Rule schema, workbench/RCA, fleet anomaly, investigation report, API security, log analysis and de-cloak payloads. Their code lives in route chunks that were not loaded. Closing this needs a new capture that visits each module with the logged-in session, using REA's `capture_browser_scenario` with network capture.
 - [?] The 38 locale JSON files hold every UI label and help text. They were fetched but not retained. A new capture with response bodies kept would recover them.
 - [?] Server logic: risk-score formula, relevance model, correlation models, rule evaluation. These cannot be recovered from the browser; we design our own.
 - [?] Whether the account used can open each route; permission enforcement on the server was not tested.
+
+---
+
+## 9. Update 2026-12-21: the data feed
+
+Second capture of the same staging portal, from a logged-in session. We tried 24 screens and detail pages by navigation only; 17 opened and 7 were refused (section 9.11). No button was clicked and nothing was submitted.
+
+Two sources this time:
+
+- **Live traffic with response bodies**, so field lists below are what the server really returned.
+- **The page chunks missed in December.** All of them and all 38 English label files were downloaded. We read closely the parts about data input, detection, rules and permissions.
+
+Vehicle ids, account details and customer names are left out on purpose.
+
+### 9.1 What changed since 2026-12-11
+
+| Item | 2026-12-11 | 2026-12-21 |
+|---|---|---|
+| Frontend build | v1.33 | **Unchanged.** The main bundle is byte-identical (SHA-256 `a5e73127…baa9a7`); server file date 2026-12-10 |
+| Risk score | 0, "No cybersecurity risk data is currently available" | **26** (low band), first non-zero point stamped 2026-12-19 16:00 UTC |
+| Asset models on the dashboard | "No data to display" | 1 model with a risky vehicle |
+| Assets seen in 30 days | not captured | 2 vehicles |
+| OAT detections, last 7 days | not captured | 21, from 3 devices on 2 models |
+| Compromised-event alerts, last 7 days | not captured | 5 |
+| Anomaly rules fired, last 30 days | not captured | 4 |
+| Clear-web incidents, 90 days | 79 | 74 (incidents only), 441 with news |
+
+**Reading.** [O] The product code did not change. The tenant's data did: telemetry is now arriving and every downstream engine is producing output. [?] We cannot tell from the browser whether a server-side release also happened.
+
+### 9.2 The feed, end to end [O unless tagged]
+
+```
+device or backend log
+  -> SAE detection event   (log_type, eventType, productCode, detected_time, received_time)
+  -> detection filter      (level + MITRE / WP.29 / Auto-ISAC / vendor tags)
+  -> detection model       (several filters on one device -> one workbench alert)
+  -> attack-chain graph    (vertices and edges, returned with the alert)
+  -> daily risk score + AI summary
+
+VSS telemetry
+  -> CAE rule (when / assert) -> violation, grouped per rule, with DTC codes
+```
+
+Measured delays:
+
+| Step | Delay |
+|---|---|
+| Event detected to event received, 21 events | 15 to 83 seconds |
+| Last event received to alert created, 2 alerts opened | 19 and 22 seconds |
+| Event to risk score | Next daily run or later. A 17 December event first moved the point stamped 19 December |
+
+Sample size is small and this is staging, so treat the delays as an indication only.
+
+### 9.3 Feed envelope
+
+Values that actually arrived:
+
+| Field | Values seen | Meaning |
+|---|---|---|
+| `log_type` | telemetry (12), dpi (6), wrs, can, ota (1 each) | Same enum as section 4.5. `qsev`, `securelog` and `ocpp` did not appear |
+| `eventType` | `PRODUCT_EVENT_LOG`, `TELEMETRY_PROCESS`, `TELEMETRY_FILE` | Kind of source record behind a filter match |
+| `productCode` | `sis` | Producing sensor. [I] VicOne's in-vehicle agent |
+| `device_type` | `ecu`, an Ubuntu x86-64 host, or empty | [I] The Ubuntu host suggests a test bench or simulator, not a production vehicle |
+| `tags` | `MITREV8.T…`, `WP29.ANNEX5.E…`, `ATM-T…`, `XSAE.VSOC…` | Framework ids travel as flat tags. The last one is the filter's own id |
+
+What each kind of record carries, from `highlighted_objects`:
+
+- **Process and file telemetry:** command line, file path and SHA-1 for the object, the process and its parent.
+- **Network (DPI):** source and destination address and port, rule name, rule type, direction, extra info.
+- **CAN:** detector name, reasons and CAN ids.
+
+### 9.4 Correlation and the attack-chain graph
+
+- [O] 74 detection models exist: 10 critical, 33 high, 16 medium, 15 low. Six have an "MDF" prefix and target location and cargo crime: jamming, GPS spoofing, rogue base station, covert tracker, confirmed targeting and a cargo-theft kill chain.
+- [O] An alert (`wb/v1/workbench/alert/{id}`) returns `matched_rules[].matchedFilters[].matchedEvents[]`, an `impact_scope` of model, vehicle and device, and `matchedViolations[]`. The last field shows that CAE violations can join the same alert, though it was empty here.
+- [O] `content` is a property graph in GraphSON form. Vertex labels seen: Vehicle, ECU, CommandLine, Path, Text. Edge labels seen: has, execute, move, unknown.
+- [I] That format points to a Gremlin-compatible graph store or graph library behind the workbench.
+- [O] Root-cause analysis comes in three types: `default`, `host` and `can`. The CAN view plots unseen ids and wrong message periods over time.
+
+### 9.5 CAE rules: schema recovered
+
+This closes the "rule JSON schema" gap in section 4.6.
+
+```
+rule = { name, description, asset_type: vehicle|charger, risk_level, enabled, experimental,
+         created_by, wp29[], attack_vector_fields[], affected_component[], potential_attack,
+         mitigation, original_log[],
+         context: { scope?, when?, assert? } }
+
+node = { op, field?, value?, value_from_field?, filters?: node[] }      (recursive)
+```
+
+- `scope` limits the models. `when` is the trigger. `assert` is the condition checked after the trigger.
+- [I] A violation is raised when `when` is true and `assert` is false. Example: a rule named "high volume of failed UDS requests" asserts that the error count is **below** 10.
+- `value_from_field` compares one signal with another. `*` works inside a field path.
+
+| Operator family | Operators |
+|---|---|
+| Logic | and, or |
+| Compare | eq, ne, lt, lte, gt, gte, in, nin |
+| Change over time | ch, cht (to), chf (from), nch, ncht, nchf, and four "changed and not to/from" variants |
+| Size of change | incr, decr, nincr, ndecr |
+| Hex strings | hexlt, hexlte, hexgt, hexgte |
+| Presence | exist, nexist |
+
+- The rule builder limits operators by signal type (integer, number, string, boolean, array).
+- 93 rules exist in this tenant. In the 25 we could read, range checks dominate. Several contain hundreds of numeric bands over many signals, which [I] look machine-generated from normal driving or charging data.
+- **Test against history.** The builder runs a draft rule on stored telemetry (`telemetry/sweep`). It gives up after 40 seconds and shows at most 10,000 rows.
+
+### 9.6 Signal model
+
+- [O] `vss/jsonschema?format=flatten` lists **2,267 signals**: about 1,300 for vehicles and 956 for chargers.
+- [O] Charger signals are OCPP messages flattened to dotted paths: 539 for OCPP 2.0.1 and 415 for OCPP 1.6. One rule engine therefore covers cars and chargers.
+- [O] Some rules use vendor-private signals that are not in the published list, for example UDS failures, keyless state, and Wi-Fi or Bluetooth names.
+
+### 9.7 Ways data gets in
+
+| Path | Real or mock | Detail |
+|---|---|---|
+| Device and backend logs | **Real** | Sections 9.2 and 9.3. The ingest endpoint itself is not visible from the browser |
+| Manual log upload | **Real**, one tenant only | `.gz` or `.tar.gz`, 1 MB. Ask for a signed URL, then upload straight to storage. The `x-amz-meta-` header points to S3-compatible storage. Records are then labelled `manual` or `automatic` |
+| Rerun rules on old logs | **Real**, one tenant only | Choose a time range and re-check stored logs against current rules, as a background job |
+| Turn logs into rules | **Real**, one tenant only | Select log rows and create one rule per row |
+| xZETA vulnerability sync | **Real** | Endpoint and token, then a sync job |
+| Investigation report upload | **Real** | PDF, 10 MB, up to 10 scopes and 50 vehicles per scope, same signed-URL pattern |
+| SharePoint connector (TARA, design, BOM) | **Mock** | Fixed example address; "sync" is a 1.5 second timer |
+| CSMS connector over Subversion (TARA, controls, assumptions) | **Mock** | Same |
+| Model Profile document upload | **Mock** | Five progress steps on timers. Files are never sent; only their names are used |
+
+"One tenant only" means the frontend shows the screen to a single named customer. We read its code but could not open it.
+
+The three mocks are the roadmap signal: VicOne wants to feed the Cyber Defense Graph from TARA files, design documents and BOMs held in customer systems. None of it works yet in this build.
+
+### 9.8 Risk score inputs
+
+- [O] The score has 18 numbered factors. With no telemetry only factor 18 was non-zero. Once data arrived, factors 3 to 11 and 16 also became non-zero.
+- [O] The daily AI summary cites detections, share of fleet and models affected, targeted component, and threat-intel alignment.
+- [O] The detail page asks for statistics per engine: 1 returned OAT filters and 2 returned compromised events. [I] Engine 3 is CAE.
+- [?] The factor names and weights are not in the frontend.
+
+### 9.9 Corrections to earlier sections
+
+- **Fleet anomaly detection (4.7)** is hard-coded sample data in this build, and only some tenants see it. It is separate from compromised events, which are real.
+- **API Security (plan 10)** also returns hard-coded sample data.
+- **Compromised events**, not fleet anomaly, are what the MODEL_MATCHING plan delivers.
+
+### 9.10 What this means for vSOC
+
+Our ingest contract already has idempotent event ids, append-only storage and a server-side received time. These are the gaps the feed exposes, in suggested order:
+
+1. **Add source fields to security events.** We have only `source: onboard | backend`. Add log type, producing sensor and record type.
+2. **Allow structured evidence.** Our `context` holds up to 20 short strings. Process, file, network and CAN evidence need typed fields.
+3. **Report feed health.** Show events per source, the delay from detected to received, and last-seen per vehicle. xNexus holds both timestamps, but we saw no feed-health screen.
+4. **Correlate events into alerts.** Several matches on one vehicle in a short window become one alert with a chain. Our Neo4j graph can hold it.
+5. **Build the rule engine on `when` / `assert`.** Copy the shape in 9.5, plus the test-on-history and rerun-on-history functions.
+6. **Import TARA and BOM documents for real.** xNexus only mocks this. We already store attack trees and SBOMs, so we can ship it first.
+
+This updates the gap map in section 6, which is otherwise unchanged. Since then vSOC has also gained a small detection-rule catalogue (`config/detection-rules.json`) mapped to Auto-ISAC.
+
+### 9.11 Still unknown
+
+- The device-side ingest endpoint, protocol and authentication.
+- Raw log content of an OAT event. It loads on a click, and we did not click.
+- Seven screens this account may not open: detection-model management, chargers, vehicle software vulnerabilities, API security, third-party integration, model profile and log analysis. For these we have code and labels only.
+- Dark-web, CVE and AI assistant traffic. This account has no plan for them.
+- De-cloak. No page code for it was found.
